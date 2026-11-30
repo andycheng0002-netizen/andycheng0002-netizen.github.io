@@ -1385,6 +1385,35 @@ FINRA_XLSX = "https://www.finra.org/sites/default/files/2021-03/margin-statistic
 SPX_URLS = ["https://query1.finance.yahoo.com/v8/finance/chart/%5EGSPC?interval=1mo&range=max",
             "https://query2.finance.yahoo.com/v8/finance/chart/%5EGSPC?interval=1mo&range=max"]
 SPX_STOOQ = "https://stooq.com/q/d/l/?s=%5Espx&i=m"
+FINRA_SEED_START = "1997-01"
+FINRA_SEED = (  # FINRA 融資餘額（百萬美元），1997-01 起每月一筆，到 2026-10
+    "103337,103886,104835,102842,111097,118843,121090,124404,131962,134491,132741,131560,132912,141328,14"
+    "6536,146589,150293,154357,160980,155879,144541,138399,148697,148674,162322,162909,166212,184329,1899"
+    "50,187695,189503,187616,189741,194259,218304,241967,260409,284206,299933,268716,256862,264471,263729"
+    ",265166,270208,250965,237913,210385,208687,198887,174797,176096,183041,179585,173680,169316,157931,1"
+    "52367,159440,160473,160906,154931,160089,159072,157802,153972,143905,139146,136107,138647,139472,139"
+    "451,141391,140516,144267,143237,153725,168281,174427,167200,171194,175428,182587,181459,189429,19044"
+    "8,191451,198778,193843,193993,187844,187828,193668,197999,211012,217573,220122,223155,226876,217447,"
+    "219404,224153,233585,231400,244669,239868,242904,244098,255795,249609,259370,265164,255608,251495,25"
+    "6016,249368,261769,267710,294899,303288,311506,321171,317737,342084,382312,408444,416403,362475,3591"
+    "04,376979,379593,355292,365592,377088,349419,332303,341610,346892,343297,324814,345745,277568,227334"
+    ",210185,205007,199655,203967,208010,214401,217140,228734,236251,254107,265404,250988,262399,266455,2"
+    "63657,277798,295550,268566,263202,267468,268371,288540,303428,309340,313678,326868,348979,355413,360"
+    "883,355736,345273,344572,308866,298277,317028,303930,301616,309844,323021,330815,335154,315147,32095"
+    "2,313525,320395,339159,342325,351441,355009,388123,390351,403933,408677,401606,407681,412101,414442,"
+    "432852,445022,456378,478502,487549,502093,487932,475195,475362,502270,498671,501000,503901,492888,49"
+    "6341,495756,485872,504923,518055,549964,541671,547957,530744,515960,497279,513941,515410,503444,4872"
+    "00,474156,483909,495178,489867,487636,513221,510157,540615,523760,539972,529372,553557,568637,577674"
+    ",590797,582764,584258,594414,596567,606334,607838,627422,642798,665716,645064,645235,652303,668940,6"
+    "46931,652790,652395,648126,607645,592593,554285,568433,581205,574013,588721,568751,596304,602139,564"
+    "894,555910,554604,563482,579221,561812,545127,479291,524696,552543,584676,613830,645547,654324,65931"
+    "3,722118,778037,798605,813680,822551,847186,861626,882103,844324,911545,903117,935862,918598,910021,"
+    "829637,835255,799660,772940,752944,683445,696781,687787,664009,649618,643783,606659,641228,624379,64"
+    "5429,631949,644170,681228,709834,689185,680846,635276,660887,700774,701975,742963,784136,775464,8094"
+    "31,809322,810835,797162,813211,815369,890852,899168,937253,918144,880316,850558,920960,1007961,10225"
+    "48,1059723,1126494,1183654,1214321,1225597,1279042,1253192,1220922,1304281,1415557,1502072,1417225,1"
+    "453832,1480054,1448360,"
+)
 US_EPISODES = [  # 融資餘額短期暴增 65% 以上的 4 次（起點月份, 高點最晚月份, 名稱）
     ("1999-03", "2000-06", "網路泡沫"),
     ("2006-06", "2007-10", "金融海嘯"),
@@ -1396,7 +1425,7 @@ US_EPISODES = [  # 融資餘額短期暴增 65% 以上的 4 次（起點月份, 
 def get_bytes(url, tries=3):
     for attempt in range(tries):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36", "Accept": "*/*"})
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36", "Accept": "*/*", "Accept-Language": "en-US,en;q=0.9", "Referer": "https://www.finra.org/rules-guidance/key-topics/margin-accounts/margin-statistics"})
             with urllib.request.urlopen(req, timeout=40) as r:
                 return r.read()
         except Exception as e:
@@ -1458,10 +1487,23 @@ def ym_from_cell(x):
     return None
 
 
+def finra_seed():
+    y, mo = int(FINRA_SEED_START[:4]), int(FINRA_SEED_START[5:])
+    out = {}
+    for v in "".join(FINRA_SEED).strip(",").split(","):
+        out[f"{y:04d}-{mo:02d}"] = float(v)
+        mo += 1
+        if mo > 12:
+            y, mo = y + 1, 1
+    return out
+
+
 def fetch_finra():
-    data = get_bytes(FINRA_XLSX)
-    if not data or data[:2] != b"PK":
-        return {}
+    data = get_bytes(FINRA_XLSX, tries=1)
+    return parse_finra_xlsx(data) if data and data[:2] == b"PK" else {}
+
+
+def parse_finra_xlsx(data):
     out = {}
     for row in parse_xlsx_first_sheet(data):
         if len(row) < 2:
@@ -1481,7 +1523,7 @@ def fetch_spx():
             out = {}
             for t, c in zip(ts, cl):
                 if c:
-                    d = dt.datetime.utcfromtimestamp(t)
+                    d = dt.datetime.fromtimestamp(t, dt.timezone.utc)
                     out[f"{d.year:04d}-{d.month:02d}"] = round(c, 2)
             if len(out) > 300:
                 return out
@@ -1507,14 +1549,19 @@ def update_us_margin(closes):
     if old.get("checked") == today and old.get("m"):
         print("美股融資：今天已更新過", flush=True)
         return
-    m = fetch_finra() or {r[0]: r[1] for r in old.get("m", [])}
+    m = finra_seed()
+    m.update({r[0]: r[1] for r in old.get("m", [])})
+    local = os.path.join(DATA, "margin-statistics.xlsx")   # 也可以手動上傳 FINRA 的 Excel 到 data 資料夾
+    if os.path.exists(local):
+        with open(local, "rb") as fh:
+            m.update(parse_finra_xlsx(fh.read()))
+    got = fetch_finra()
+    m.update(got)
+    print(f"美股融資：FINRA 網站{'有抓到 ' + max(got) if got else '擋住了，用內建／上傳的資料'}", flush=True)
     spx = fetch_spx() or {r[0]: r[1] for r in old.get("spx", [])}
     tw = {}
     for d in sorted(closes or {}):
         tw[d[:7]] = closes[d]
-    if not m:
-        print("美股融資：FINRA 抓不到，略過", flush=True)
-        return
     ms = sorted(m)
     idx = {k: i for i, k in enumerate(ms)}
 
@@ -1578,6 +1625,15 @@ def main():
     if "--intraday" in sys.argv:
         rebuild()   # 個股檔不進 git，每次部署前都要重新產生
         intraday()
+        try:   # 美股融資一天只抓一次；盤中更新也檢查，避免被盤中排程擠掉
+            tp = os.path.join(DATA, "taiex.json")
+            closes = {}
+            if os.path.exists(tp):
+                with open(tp, encoding="utf-8") as fh:
+                    closes = {r[0]: r[4] for r in json.load(fh)["rows"]}
+            update_us_margin(closes)
+        except Exception as e:
+            print(f"美股融資略過：{e}", flush=True)
         return
     backfill = 0
     if "--backfill" in sys.argv:
