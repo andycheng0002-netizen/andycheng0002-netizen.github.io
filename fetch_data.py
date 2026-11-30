@@ -1046,6 +1046,10 @@ def rebuild():
                 k[j] = [b[0], round(b[1] / cum, 2), round(b[2] / cum, 2), round(b[3] / cum, 2), round(b[4] / cum, 2), round(b[5] * cum)]
             if j in splits:
                 cum *= splits[j]
+    try:
+        build_burst(stocks, [f[:10] for f in files])
+    except Exception as e:  # 策略出錯不影響其他資料
+        print(f"噴發策略略過：{e}", flush=True)
     os.makedirs(STK, exist_ok=True)
     for fn in os.listdir(STK):
         if fn[:-5] not in stocks:
@@ -1066,6 +1070,507 @@ def rebuild():
         json.dump(index, fh, ensure_ascii=False, separators=(",", ":"))
     n_otc = sum(1 for s in stocks.values() if s.get("mk") == "上櫃")
     print(f"整理完成：{len(stocks)} 檔（上櫃 {n_otc} 檔），{len(files)} 個交易日（K 線）", flush=True)
+
+
+# ================= 噴發策略（日線，多指標共振） =================
+BURST_MAX = 5            # 最多同時持有幾檔
+BURST_STOP = 0.08        # 停損：收盤比買進價跌 8%
+FEE_BUY, FEE_SELL = 0.001425, 0.001425 + 0.003
+BURST_NAMES = [
+    ("ma", "均線多頭排列"),
+    ("seq", "從 20 日線依序站上 10 日、5 日線"),
+    ("boll", "布林通道收斂後噴發"),
+    ("wr", "威廉指標在 −50 以上且沒有轉弱"),
+    ("rsi", "RSI 偏強但未過熱"),
+    ("macd", "MACD 紅柱放大"),
+    ("dmi", "DMI 多方且趨勢增強"),
+    ("vol", "成交量慢慢放大"),
+]
+
+
+def _ma(a, n):
+    o, s = [], 0.0
+    for i, v in enumerate(a):
+        s += v
+        if i >= n:
+            s -= a[i - n]
+        o.append(s / n if i >= n - 1 else None)
+    return o
+
+
+def _ema(a, n):
+    k, e, o = 2 / (n + 1), None, []
+    for i, v in enumerate(a):
+        e = v if e is None else v * k + e * (1 - k)
+        o.append(e if i >= n - 1 else None)
+    return o
+
+
+def _rma(a, n):
+    o, e, s = [], None, 0.0
+    for i, v in enumerate(a):
+        if i < n:
+            s += v
+            if i == n - 1:
+                e = s / n
+            o.append(e if i == n - 1 else None)
+        else:
+            e = (e * (n - 1) + v) / n
+            o.append(e)
+    return o
+
+
+def burst_indicators(k):
+    """k：[日期, 開, 高, 低, 收, 量]。算法和 app 的 K 線圖一致。"""
+    c = [b[4] for b in k]
+    h = [b[2] for b in k]
+    lo = [b[3] for b in k]
+    v = [b[5] or 0 for b in k]
+    n = len(c)
+    I = {"c": c, "o": [b[1] for b in k], "v": v}
+    for m in (5, 10, 20):
+        I["ma%d" % m] = _ma(c, m)
+    I["vma5"], I["vma20"] = _ma(v, 5), _ma(v, 20)
+    e12, e26 = _ema(c, 12), _ema(c, 26)
+    dif = [a - b if a is not None and b is not None else None for a, b in zip(e12, e26)]
+    first = next((i for i, x in enumerate(dif) if x is not None), n)
+    dea = [None] * first + _ema(dif[first:], 9)
+    I["osc"] = [a - b if a is not None and b is not None else None for a, b in zip(dif, dea)]
+    wr = []
+    for i in range(n):
+        if i >= 13:
+            hh, ll = max(h[i - 13:i + 1]), min(lo[i - 13:i + 1])
+            wr.append((hh - c[i]) / (hh - ll) * -100 if hh > ll else -50)
+        else:
+            wr.append(None)
+    I["wr"] = wr
+    tr, pdm, mdm = [0.0], [0.0], [0.0]
+    for j in range(1, n):
+        tr.append(max(h[j] - lo[j], abs(h[j] - c[j - 1]), abs(lo[j] - c[j - 1])))
+        up, dn = h[j] - h[j - 1], lo[j - 1] - lo[j]
+        pdm.append(up if up > dn and up > 0 else 0.0)
+        mdm.append(dn if dn > up and dn > 0 else 0.0)
+    st, sp, sm = _rma(tr, 14), _rma(pdm, 14), _rma(mdm, 14)
+    pdi = [sp[i] / st[i] * 100 if st[i] else None for i in range(n)]
+    mdi = [sm[i] / st[i] * 100 if st[i] else None for i in range(n)]
+    dx = [abs(p - m) / (p + m) * 100 if p is not None and m is not None and p + m > 0 else 0.0 for p, m in zip(pdi, mdi)]
+    fst = next((i for i, x in enumerate(pdi) if x is not None), n)
+    I["pdi"], I["mdi"], I["adx"] = pdi, mdi, [None] * fst + _rma(dx[fst:], 14)
+    g = [max(c[q] - c[q - 1], 0) for q in range(1, n)]
+    ls = [max(c[q - 1] - c[q], 0) for q in range(1, n)]
+    ag, al = [None] + _rma(g, 14), [None] + _rma(ls, 14)
+    I["rsi"] = [None if a is None or b is None else 100.0 if b == 0 else 100 - 100 / (1 + a / b) for a, b in zip(ag, al)]
+    mid, bw, upb = I["ma20"], [], []
+    for i in range(n):
+        if mid[i] is None or mid[i] <= 0:
+            bw.append(None)
+            upb.append(None)
+            continue
+        win = c[i - 19:i + 1]
+        sd = (sum((x - mid[i]) ** 2 for x in win) / 20) ** 0.5
+        upb.append(mid[i] + 2 * sd)
+        bw.append(4 * sd / mid[i])
+    I["up"], I["bw"] = upb, bw
+    return I
+
+
+def burst_check(I, t):
+    """第 t 天收盤後，各條件是否成立。回傳 (dict 條件→True/False/None, 數值)。"""
+    c, ma5, ma10, ma20 = I["c"], I["ma5"], I["ma10"], I["ma20"]
+    if t < 130 or None in (ma20[t - 20], I["adx"][t - 3], I["osc"][t - 3], I["bw"][t - 120]):
+        return None, None
+
+    def aligned(j):
+        return c[j] > ma5[j] > ma10[j] > ma20[j]
+    ok = {}
+    ok["ma"] = aligned(t) and ma20[t] > ma20[t - 1]
+    # 近 20 日曾回到 20 日線附近，多頭排列是近 10 天內才形成（剛發動，不是漲一大段的末端）
+    touched = any(I["c"][j] <= ma20[j] * 1.02 for j in range(t - 19, t + 1))
+    fresh = any(not (ma5[j] > ma10[j] > ma20[j]) for j in range(t - 10, t))
+    ok["seq"] = touched and fresh
+    # 布林：近 20 日頻寬曾縮到近 120 日最窄的 20%，今天收盤貼近上軌而且開口放大
+    hist = sorted(x for x in I["bw"][t - 119:t + 1] if x is not None)
+    p20 = hist[int(len(hist) * 0.2)] if hist else None
+    squeeze = p20 is not None and min(x for x in I["bw"][t - 20:t] if x is not None) <= p20
+    ok["boll"] = squeeze and c[t] >= I["up"][t] * 0.985 and I["bw"][t] > I["bw"][t - 1]
+    wr = I["wr"]
+    ok["wr"] = wr[t] > -50 and wr[t] >= wr[t - 3]
+    ok["rsi"] = 50 < I["rsi"][t] <= 85
+    osc = I["osc"]
+    ok["macd"] = osc[t] > 0 and osc[t] > osc[t - 1]
+    ok["dmi"] = I["pdi"][t] > I["mdi"][t] and I["adx"][t] > I["adx"][t - 1]
+    v5, v20, v = I["vma5"], I["vma20"], I["v"]
+    vr = v5[t] / v20[t] if v20[t] else 0
+    ok["vol"] = 1.1 <= vr <= 3 and v5[t] > v5[t - 1] > v5[t - 2] and v[t] <= 5 * v20[t]
+    vals = {"rsi": round(I["rsi"][t], 1), "wr": round(wr[t], 1), "adx": round(I["adx"][t], 1),
+            "vr": round(vr, 2), "bw": round(I["bw"][t] * 100, 1)}
+    return ok, vals
+
+
+def burst_liquid(I, t, code):
+    return STOCK_RE.match(code) and I["c"][t] >= 10 and (I["vma20"][t] or 0) >= 300
+
+
+def build_burst(stocks, dates):
+    """掃描今天符合的股票，並在現有日線（約 2 年）上回測。"""
+    ind, pos = {}, {}
+    for code, s in stocks.items():
+        k = s["k"]
+        if len(k) < 140:
+            continue
+        I = burst_indicators(k)
+        ind[code] = I
+        pos[code] = {b[0]: j for j, b in enumerate(k)}
+        ok, vals = burst_check(I, len(k) - 1)
+        if ok is not None:
+            s["bx"] = {"d": k[-1][0], "ok": [ok[x] for x, _ in BURST_NAMES], "v": vals,
+                       "liq": bool(burst_liquid(I, len(k) - 1, code))}
+    last = dates[-1] if dates else None
+
+    def sig(code, d):
+        j = pos[code].get(d)
+        if j is None:
+            return None, None, None
+        I = ind[code]
+        ok, vals = burst_check(I, j)
+        return ok, vals, j
+
+    # ---- 今天的名單 ----
+    today, near, funnel = [], [], [0] * len(BURST_NAMES)
+    for code, I in ind.items():
+        ok, vals, j = sig(code, last)
+        if ok is None or not burst_liquid(I, j, code):
+            continue
+        flags = [ok[x] for x, _ in BURST_NAMES]
+        for q in range(len(flags)):
+            if all(flags[:q + 1]):
+                funnel[q] += 1
+        row = {"c": code, "n": stocks[code]["name"], "mk": stocks[code].get("mk", "上市"), "p": I["c"][j],
+               "chg": round(I["c"][j] / I["c"][j - 1] - 1, 4), **vals}
+        miss = [name for (x, name), f in zip(BURST_NAMES, flags) if not f]
+        if not miss:
+            today.append(row)
+        elif len(miss) == 1:
+            row["miss"] = miss[0]
+            near.append(row)
+    today.sort(key=lambda r: -r["vr"])
+    near.sort(key=lambda r: -r["vr"])
+    n_univ = sum(1 for code, I in ind.items() if pos[code].get(last) is not None and burst_liquid(I, pos[code][last], code))
+
+    # ---- 回測：收盤出訊號，隔天開盤買；出場訊號隔天開盤賣 ----
+    start_i = 130
+    cash, hold, trades, eq = 1.0, {}, [], []
+    bench = ind.get("0050")
+    b0 = None
+    pending_buy, pending_sell = [], []
+    for di in range(start_i, len(dates)):
+        d = dates[di]
+        # 1) 開盤執行昨天的訊號
+        for code, why in pending_sell:
+            h = hold.get(code)
+            j = pos[code].get(d)
+            if not h or j is None:
+                continue
+            px = ind[code]["o"][j] or ind[code]["c"][j]
+            cash += h["sh"] * px * (1 - FEE_SELL)
+            trades.append([code, stocks[code]["name"], h["d"], round(h["px"], 2), d, round(px, 2), round(px * (1 - FEE_SELL) / (h["px"] * (1 + FEE_BUY)) - 1, 4), why])
+            del hold[code]
+        pending_sell = []
+        equity_open = cash + sum(h["sh"] * ind[c_]["c"][pos[c_][h["last"]]] for c_, h in hold.items())
+        for code in pending_buy:
+            if len(hold) >= BURST_MAX or code in hold:
+                continue
+            j = pos[code].get(d)
+            if j is None:
+                continue
+            I = ind[code]
+            px = I["o"][j] or I["c"][j]
+            if px >= I["c"][j - 1] * 1.095:   # 開盤漲停買不到
+                continue
+            amt = min(cash, equity_open / BURST_MAX)
+            if amt <= equity_open * 0.02:
+                continue
+            cash -= amt
+            hold[code] = {"sh": amt / (px * (1 + FEE_BUY)), "px": px, "d": d, "last": d}
+        pending_buy = []
+        # 2) 收盤檢查出場、找新訊號
+        for code, h in hold.items():
+            j = pos[code].get(d)
+            if j is None:
+                continue
+            h["last"] = d
+            I = ind[code]
+            why = None
+            if I["c"][j] <= h["px"] * (1 - BURST_STOP):
+                why = "停損 −8%"
+            elif I["wr"][j] < -50 and I["wr"][j] < I["wr"][j - 1]:
+                why = "威廉跌破 −50 轉弱"
+            elif I["c"][j] < I["ma20"][j]:
+                why = "跌破 20 日線"
+            if why:
+                pending_sell.append((code, why))
+        if len(hold) - len(pending_sell) < BURST_MAX:
+            cand = []
+            for code, I in ind.items():
+                if code in hold:
+                    continue
+                j = pos[code].get(d)
+                if j is None or j < 130 or not burst_liquid(I, j, code):
+                    continue
+                ok, vals = burst_check(I, j)
+                if ok and all(ok.values()):
+                    cand.append((-vals["vr"], code))
+            pending_buy = [c_ for _, c_ in sorted(cand)]
+        val = cash + sum(h["sh"] * ind[c_]["c"][pos[c_][h["last"]]] for c_, h in hold.items())
+        bj = pos["0050"].get(d) if bench else None
+        if bj is not None:
+            if b0 is None:
+                b0 = bench["c"][bj]
+            eq.append([d, round(val, 4), round(bench["c"][bj] / b0, 4), len(hold)])
+    openpos = [[c_, stocks[c_]["name"], h["d"], round(h["px"], 2), round(ind[c_]["c"][pos[c_][h["last"]]] / h["px"] - 1, 4)] for c_, h in hold.items()]
+
+    def mdd(xs):
+        pk, m = xs[0], 0.0
+        for x in xs:
+            pk = max(pk, x)
+            m = min(m, x / pk - 1)
+        return round(m, 4)
+    stats = {}
+    if len(eq) > 20:
+        yrs = len(eq) / 250
+        sv, bv = [x[1] for x in eq], [x[2] for x in eq]
+        wins = [t_ for t_ in trades if t_[6] > 0]
+        held = [(dt.date.fromisoformat(t_[4]) - dt.date.fromisoformat(t_[2])).days for t_ in trades]
+        # 逐月對戰
+        mon = {}
+        for d, s_, b_, _ in eq:
+            mon[d[:7]] = (s_, b_)
+        ms = sorted(mon)
+        mw = mt = 0
+        for a_, b_ in zip(ms, ms[1:]):
+            rs = mon[b_][0] / mon[a_][0] - 1
+            rb = mon[b_][1] / mon[a_][1] - 1
+            if abs(rs - rb) < 1e-4:
+                continue
+            mt += 1
+            mw += rs > rb
+        stats = {"start": eq[0][0], "end": eq[-1][0], "days": len(eq),
+                 "ret": round(sv[-1] - 1, 4), "bret": round(bv[-1] / bv[0] - 1, 4),
+                 "cagr": round(sv[-1] ** (1 / yrs) - 1, 4), "bcagr": round((bv[-1] / bv[0]) ** (1 / yrs) - 1, 4),
+                 "mdd": mdd(sv), "bmdd": mdd(bv), "n": len(trades),
+                 "win": round(len(wins) / len(trades), 4) if trades else None,
+                 "avg": round(sum(t_[6] for t_ in trades) / len(trades), 4) if trades else None,
+                 "hold": round(sum(held) / len(held), 1) if held else None,
+                 "inmkt": round(sum(1 for x in eq if x[3]) / len(eq), 4),
+                 "mwin": mw, "mtot": mt}
+    def thin(xs):
+        step = max(1, len(xs) // 260)
+        ys = xs[::step]
+        if xs and ys[-1] is not xs[-1]:
+            ys.append(xs[-1])
+        return ys
+    out = {"date": last, "univ": n_univ, "names": [nm for _, nm in BURST_NAMES], "funnel": funnel,
+           "today": today[:30], "near": near[:30], "stats": stats,
+           "eq": thin(eq),
+           "trades": trades[-40:][::-1], "open": openpos,
+           "rules": {"max": BURST_MAX, "stop": BURST_STOP}}
+    with open(os.path.join(DATA, "burst.json"), "w", encoding="utf-8") as fh:
+        json.dump(out, fh, ensure_ascii=False, separators=(",", ":"))
+    print(f"噴發策略：今天符合 {len(today)} 檔、差一項 {len(near)} 檔；回測 {len(trades)} 筆交易，"
+          f"策略 {stats.get('ret', 0):+.1%}／0050 {stats.get('bret', 0):+.1%}，回撤 {stats.get('mdd', 0):.1%}", flush=True)
+
+
+# ================= 美股融資餘額（FINRA）vs 大盤 =================
+FINRA_XLSX = "https://www.finra.org/sites/default/files/2021-03/margin-statistics.xlsx"
+SPX_URLS = ["https://query1.finance.yahoo.com/v8/finance/chart/%5EGSPC?interval=1mo&range=max",
+            "https://query2.finance.yahoo.com/v8/finance/chart/%5EGSPC?interval=1mo&range=max"]
+SPX_STOOQ = "https://stooq.com/q/d/l/?s=%5Espx&i=m"
+US_EPISODES = [  # 融資餘額短期暴增 65% 以上的 4 次（起點月份, 高點最晚月份, 名稱）
+    ("1999-03", "2000-06", "網路泡沫"),
+    ("2006-06", "2007-10", "金融海嘯"),
+    ("2020-03", "2022-01", "疫後寬鬆"),
+    ("2025-04", None, "AI 熱潮（本次）"),
+]
+
+
+def get_bytes(url, tries=3):
+    for attempt in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36", "Accept": "*/*"})
+            with urllib.request.urlopen(req, timeout=40) as r:
+                return r.read()
+        except Exception as e:
+            print(f"  第 {attempt + 1} 次失敗：{e}", flush=True)
+            time.sleep(PAUSE * (attempt + 2))
+    return None
+
+
+def parse_xlsx_first_sheet(data):
+    """不用套件讀 xlsx 第一張工作表 → [[儲存格...], ...]"""
+    import io
+    import zipfile
+    import xml.etree.ElementTree as ET
+    ns = {"a": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+    z = zipfile.ZipFile(io.BytesIO(data))
+    shared = []
+    if "xl/sharedStrings.xml" in z.namelist():
+        for si in ET.fromstring(z.read("xl/sharedStrings.xml")).findall("a:si", ns):
+            shared.append("".join(t.text or "" for t in si.iter("{%s}t" % ns["a"])))
+    sheets = sorted(n for n in z.namelist() if re.match(r"xl/worksheets/sheet\d+\.xml$", n))
+    rows = []
+    for row in ET.fromstring(z.read(sheets[0])).iter("{%s}row" % ns["a"]):
+        cells = {}
+        for c in row.findall("a:c", ns):
+            ref = re.match(r"([A-Z]+)", c.get("r", "A")).group(1)
+            col_i = 0
+            for ch in ref:
+                col_i = col_i * 26 + ord(ch) - 64
+            v = c.find("a:v", ns)
+            if v is None:
+                t = c.find("a:is", ns)
+                val = "".join(x.text or "" for x in t.iter("{%s}t" % ns["a"])) if t is not None else None
+            elif c.get("t") == "s":
+                val = shared[int(v.text)]
+            else:
+                val = v.text
+            cells[col_i - 1] = val
+        if cells:
+            rows.append([cells.get(i) for i in range(max(cells) + 1)])
+    return rows
+
+
+def ym_from_cell(x):
+    if x is None:
+        return None
+    x = str(x).strip()
+    if re.match(r"^\d{4,5}(\.\d+)?$", x):        # Excel 日期序號
+        d = dt.date(1899, 12, 30) + dt.timedelta(days=int(float(x)))
+        return f"{d.year:04d}-{d.month:02d}"
+    m = re.match(r"^([A-Za-z]{3})[a-z]*[-\s']+(\d{2,4})$", x)
+    if m:
+        mon = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].index(m.group(1).lower()) + 1
+        y = int(m.group(2))
+        y = y + (2000 if y < 70 else 1900) if y < 100 else y
+        return f"{y:04d}-{mon:02d}"
+    m = re.match(r"^(\d{4})[-/](\d{1,2})", x)
+    if m:
+        return f"{int(m.group(1)):04d}-{int(m.group(2)):02d}"
+    return None
+
+
+def fetch_finra():
+    data = get_bytes(FINRA_XLSX)
+    if not data or data[:2] != b"PK":
+        return {}
+    out = {}
+    for row in parse_xlsx_first_sheet(data):
+        if len(row) < 2:
+            continue
+        ym, v = ym_from_cell(row[0]), num(row[1]) if row[1] is not None else None
+        if ym and v and v > 1000:
+            out[ym] = v
+    return out
+
+
+def fetch_spx():
+    for url in SPX_URLS:
+        j = get_json(url, tries=2)
+        try:
+            r = j["chart"]["result"][0]
+            ts, cl = r["timestamp"], r["indicators"]["quote"][0]["close"]
+            out = {}
+            for t, c in zip(ts, cl):
+                if c:
+                    d = dt.datetime.utcfromtimestamp(t)
+                    out[f"{d.year:04d}-{d.month:02d}"] = round(c, 2)
+            if len(out) > 300:
+                return out
+        except Exception:
+            pass
+    raw = get_bytes(SPX_STOOQ)
+    out = {}
+    if raw:
+        for line in raw.decode("utf-8", "ignore").splitlines()[1:]:
+            p_ = line.split(",")
+            if len(p_) >= 5 and re.match(r"^\d{4}-\d{2}", p_[0]) and num(p_[4]):
+                out[p_[0][:7]] = num(p_[4])
+    return out
+
+
+def update_us_margin(closes):
+    path = os.path.join(DATA, "usmargin.json")
+    old = {}
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as fh:
+            old = json.load(fh)
+    today = dt.datetime.now(TPE).strftime("%Y-%m-%d")
+    if old.get("checked") == today and old.get("m"):
+        print("美股融資：今天已更新過", flush=True)
+        return
+    m = fetch_finra() or {r[0]: r[1] for r in old.get("m", [])}
+    spx = fetch_spx() or {r[0]: r[1] for r in old.get("spx", [])}
+    tw = {}
+    for d in sorted(closes or {}):
+        tw[d[:7]] = closes[d]
+    if not m:
+        print("美股融資：FINRA 抓不到，略過", flush=True)
+        return
+    ms = sorted(m)
+    idx = {k: i for i, k in enumerate(ms)}
+
+    def add_months(ym, k):
+        y, mo = int(ym[:4]), int(ym[5:]) + k
+        y += (mo - 1) // 12
+        mo = (mo - 1) % 12 + 1
+        return f"{y:04d}-{mo:02d}"
+
+    def max_dd(series, start, months=36):
+        """從 start 前後 6 個月的最高點起算，之後 months 個月內的最大跌幅（月收盤）"""
+        keys = [add_months(start, k) for k in range(-6, 7)]
+        hi_k = max((k for k in keys if k in series), key=lambda k: series[k], default=None)
+        if not hi_k:
+            return None, None, None
+        lo_k, lo_v = None, series[hi_k]
+        for k in range(1, months + 1):
+            kk = add_months(hi_k, k)
+            if kk in series and series[kk] < lo_v:
+                lo_k, lo_v = kk, series[kk]
+        return (round(lo_v / series[hi_k] - 1, 4) if lo_k else 0.0), hi_k, lo_k
+
+    eps = []
+    for st, last, name in US_EPISODES:
+        if st not in idx:
+            continue
+        end = last or ms[-1]
+        win = [k for k in ms if st <= k <= end]
+        pk = max(win, key=lambda k: m[k])
+        tr = min((k for k in ms if st <= k <= pk), key=lambda k: m[k])
+        cur = last is None
+        e = {"name": name, "start": tr, "peak": pk, "low": m[tr], "high": m[pk], "rise": round(m[pk] / m[tr] - 1, 4),
+             "months": idx[pk] - idx[tr], "cur": cur}
+        for key, ser in (("spx", spx), ("tw", tw)):
+            dd_, hk, lk = max_dd(ser, pk)
+            e[key] = {"dd": dd_, "hi": hk, "lo": lk}
+            path_ = []
+            for k in range(-12, 37):
+                kk = add_months(pk, k)
+                if kk in ser and pk in ser:
+                    path_.append([k, round(ser[kk] / ser[pk] * 100, 1)])
+            e[key]["path"] = path_
+        if cur:
+            e["now"] = m[ms[-1]]
+            e["since"] = idx[ms[-1]] - idx[pk]
+            e["fromPeak"] = round(m[ms[-1]] / m[pk] - 1, 4)
+        eps.append(e)
+    # 最近 24 個月內，從低點到現在的最大漲幅（判斷是否「暴增」）
+    last24 = ms[-25:]
+    surge = round(m[ms[-1]] / min(m[k] for k in last24) - 1, 4)
+    out = {"checked": today, "updated": dt.datetime.now(TPE).strftime("%Y-%m-%d %H:%M"),
+           "m": [[k, m[k]] for k in ms], "spx": [[k, spx[k]] for k in sorted(spx) if k >= "1997-01"],
+           "tw": [[k, tw[k]] for k in sorted(tw)], "ep": eps, "surge": surge}
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(out, fh, ensure_ascii=False, separators=(",", ":"))
+    print(f"美股融資：{len(ms)} 個月（最新 {ms[-1]} {m[ms[-1]]:,.0f} 百萬美元），S&P 500 {len(spx)} 個月", flush=True)
 
 
 def main():
@@ -1098,7 +1603,7 @@ def main():
     build_market(closes)
     last_trade = dt.date.fromisoformat(max(closes)) if closes else None
     for step in (lambda: build_contrib(closes, update_shares()), lambda: update_futures(today, last_trade),
-                 lambda: update_monthly(sorted(closes), today)):
+                 lambda: update_monthly(sorted(closes), today), lambda: update_us_margin(closes)):
         try:
             step()
         except Exception as e:  # 單一功能失敗不影響其他資料
