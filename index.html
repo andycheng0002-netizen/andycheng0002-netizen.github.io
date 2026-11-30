@@ -128,6 +128,10 @@ footer { font-size: 12.5px; color: var(--muted); max-width: 62ch; }
 .quote { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
 .quote .px { font-family: var(--font-num); font-size: 32px; font-weight: 500; line-height: 1.1; }
 .quote .chg { font-family: var(--font-num); font-size: 15px; }
+.livetag { font-size: 12px; color: var(--muted); margin-top: 2px; display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.livetag i { width: 7px; height: 7px; border-radius: 50%; background: var(--down); box-shadow: 0 0 0 0 rgba(34,201,138,.6); animation: livepulse 1.8s infinite; }
+.livetag.closed i { background: var(--muted); animation: none; }
+@keyframes livepulse { 0% { box-shadow: 0 0 0 0 rgba(34,201,138,.55); } 70% { box-shadow: 0 0 0 7px rgba(34,201,138,0); } 100% { box-shadow: 0 0 0 0 rgba(34,201,138,0); } }
 .signal { display: grid; grid-template-columns: auto 1fr; gap: 14px 18px; align-items: center; border-radius: 14px; padding: 18px; border: 1px solid var(--line); background: var(--surface); }
 .signal .call { font-family: var(--font-display); font-size: 40px; font-weight: 900; line-height: 1; padding: 14px 18px; border-radius: 12px; text-align: center; min-width: 3.6em; }
 .signal.buy .call { background: var(--up-soft); color: var(--up); }
@@ -174,7 +178,7 @@ footer { font-size: 12.5px; color: var(--muted); max-width: 62ch; }
 .ep tr.now td { background: var(--crit-soft); }
 .ep tr.sim td:first-child { box-shadow: inset 3px 0 0 var(--sim); }
 .events { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.events li { display: grid; grid-template-columns: 4.6em 1fr auto; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); align-items: start; }
+.events li { display: grid; grid-template-columns: 5.8em 1fr auto; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); align-items: start; }
 .events li:last-child { border-bottom: none; }
 .events li.past { opacity: .5; }
 .events .dt { font-family: var(--font-num); font-size: 14px; line-height: 1.35; }
@@ -185,6 +189,11 @@ footer { font-size: 12.5px; color: var(--muted); max-width: 62ch; }
 .cat.us { background: var(--accent-soft); color: var(--accent); }
 .cat.tw { background: var(--up-soft); color: var(--up); }
 .cat.fx { background: var(--warn-bg); color: var(--warn-fg); }
+.cat.my { background: #2a2140; color: #b9a2ff; }
+.evdel { margin-left: 6px; font-size: 12px; color: var(--crit); background: none; border: 1px solid var(--line); border-radius: 6px; padding: 1px 8px; }
+.evform { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 10px; }
+.evform input { font: inherit; font-size: 16px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.evform button { font: inherit; font-weight: 700; color: #00131f; background: var(--accent); border: none; border-radius: 10px; padding: 10px; }
 .mhead { font-size: 13px; font-weight: 700; color: var(--muted); letter-spacing: .06em; padding-top: 12px; }
 .seg3 { grid-template-columns: repeat(3, 1fr); }
 .seg4 { grid-template-columns: repeat(4, 1fr); }
@@ -361,6 +370,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
         <div style="text-align:right">
           <div class="px" id="sPx"></div>
           <div class="chg" id="sChg"></div>
+          <div class="livetag" id="sLive" hidden></div>
           <button type="button" class="kbtn" id="kOpen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 4v16M6 8h-2v6h2M12 3v18M12 6h-2v9h2M18 6v14M18 10h-2v5h2"/></svg>K 線技術分析</button>
         </div>
       </div>
@@ -531,6 +541,16 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     </div>
 
     <div id="paneEvents" class="view" hidden>
+      <details class="panel">
+        <summary class="label">＋ 自己新增事件（只存在這支手機）</summary>
+        <form id="evAdd" class="evform">
+          <input type="date" id="evDate" aria-label="日期" required>
+          <input type="text" id="evName" placeholder="事件名稱，例如：輝達財報" aria-label="事件名稱" required>
+          <input type="text" id="evNote" placeholder="備註（可不填）" aria-label="備註">
+          <button type="submit">加入</button>
+          <div class="small muted" id="evMsg"></div>
+        </form>
+      </details>
       <div class="panel">
         <ul class="events" id="evList"></ul>
       </div>
@@ -982,6 +1002,8 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     renderPriceChart(pr);
     renderInst(ir);
     renderBxStock(s);
+    renderLive();
+    loadLive();
     setPane(pane);
   }
 
@@ -1648,6 +1670,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     // [date, name, category, note]
     ["2026-11-06", "美國 10 月非農就業", "us", "台灣時間 21:30"],
     ["2026-11-10", "美國 10 月 CPI", "us", "台灣時間 21:30"],
+    ["2026-12-01", "黃仁勳赴美國眾議院中國特別委員會約談", "us", "逐字紀錄約談（不公開），12/2 輝達法務長接續。焦點是晶片流向中國，可能牽動輝達與台灣 AI 供應鏈"],
     ["2026-12-04", "美國 11 月非農就業", "us", "台灣時間 21:30"],
     ["2026-12-09", "FOMC 利率決議（含經濟預測）", "us", "台灣時間 12/10 凌晨 3:00"],
     ["2026-12-10", "美國 11 月 CPI", "us", "台灣時間 21:30"],
@@ -1675,7 +1698,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     ["2027-07-28", "FOMC 利率決議", "us", "台灣時間 7/29 凌晨 2:00"]
   ];
   function genEvents(from, to) {
-    var out = FIXED_EVENTS.slice();
+    var out = FIXED_EVENTS.slice().concat(myEvents().map(function (e) { return [e[0], e[1], "my", e[2] || "自己新增", e[3]]; }));
     var d = new Date(from + "T00:00:00Z"); d.setUTCDate(1);
     var end = new Date(to + "T00:00:00Z");
     function iso(x) { return x.toISOString().slice(0, 10); }
@@ -1696,16 +1719,31 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     var from = new Date(Date.parse(today) - 7 * 86400000).toISOString().slice(0, 10);
     var to = new Date(Date.parse(today) + 120 * 86400000).toISOString().slice(0, 10);
     var wk = "日一二三四五六", lastM = "", html = "";
-    var CAT = { us: "美國", tw: "台灣", fx: "期貨" };
+    var CAT = { us: "美國", tw: "台灣", fx: "期貨", my: "自訂" };
     genEvents(from, to).forEach(function (e) {
       var mo = e[0].slice(0, 7);
       if (mo !== lastM) { html += '<li class="mhead" style="display:block;border:none;padding-bottom:0">' + mo.slice(0, 4) + " 年 " + (+mo.slice(5)) + " 月</li>"; lastM = mo; }
       var dd = new Date(e[0] + "T00:00:00Z"), diff = Math.round((Date.parse(e[0]) - Date.parse(today)) / 86400000);
       var when = diff === 0 ? "今天" : diff > 0 ? diff + " 天後" : "已過";
-      html += '<li class="' + (diff < 0 ? "past" : "") + '"><span class="dt">' + e[0].slice(5).replace("-", "/") + "<span>週" + wk[dd.getUTCDay()] + "・" + when + '</span></span><span class="nm">' + esc(e[1]) + '</span><span class="cat ' + e[2] + '">' + CAT[e[2]] + '</span><span class="nt">' + esc(e[3]) + "</span></li>";
+      html += '<li class="' + (diff < 0 ? "past" : "") + '"><span class="dt">' + e[0].slice(5).replace("-", "/") + "<span>週" + wk[dd.getUTCDay()] + "・" + when + '</span></span><span class="nm">' + esc(e[1]) + '</span><span class="cat ' + e[2] + '">' + CAT[e[2]] + '</span><span class="nt">' + esc(e[3]) + (e[2] === "my" ? ' <button type="button" class="evdel" data-id="' + esc(e[4]) + '">刪除</button>' : "") + "</span></li>";
     });
     $("evList").innerHTML = html;
   }
+  function myEvents() { try { return JSON.parse(LS.get("beat0050.myev") || "[]"); } catch (e) { return []; } }
+  function saveMyEvents(a) { LS.set("beat0050.myev", JSON.stringify(a)); }
+  $("evAdd").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var d = $("evDate").value, n = $("evName").value.trim(), t = $("evNote").value.trim();
+    if (!d || !n) { $("evMsg").textContent = "請填日期和事件名稱"; return; }
+    var a = myEvents(); a.push([d, n, t, String(Date.now())]); saveMyEvents(a);
+    $("evName").value = ""; $("evNote").value = ""; $("evMsg").textContent = "已加入 " + d.slice(5).replace("-", "/") + " " + n;
+    renderEvents();
+  });
+  $("evList").addEventListener("click", function (ev) {
+    var b = ev.target.closest(".evdel"); if (!b) return;
+    saveMyEvents(myEvents().filter(function (e) { return e[3] !== b.getAttribute("data-id"); }));
+    renderEvents();
+  });
 
   function setMarketPane(p) {
     MK.pane = p;
@@ -1868,8 +1906,14 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
   function loadContrib() {
     if (CB.p) return CB.p;
     var t = Date.now();
-    CB.p = Promise.all([getJSON("data/contrib.json?t=" + t), getJSON("data/contrib_live.json?t=" + t)])
-      .then(function (a) { CB.close = a[0]; CB.live = a[1] && a[0] && a[1].date > a[0].date ? a[1] : null; });
+    CB.p = Promise.all([getJSON("data/contrib.json?t=" + t), getJSON("data/contrib_live.json?t=" + t), getJSON(LIVE_URL + "?t=" + t)])
+      .then(function (a) {
+        CB.close = a[0];
+        var c = [a[1], a[2] && a[2].cx].filter(function (x) { return x && x.stocks && x.stocks.length && (!a[0] || x.date > a[0].date); });
+        c.sort(function (x, y) { return (y.date + y.time) > (x.date + x.time) ? 1 : -1; });
+        CB.live = c[0] || null;
+        if (a[2] && a[2].q) { LIVE.d = a[2]; LIVE.at = Date.now(); }
+      });
     return CB.p;
   }
   function sgn(v, d) { return (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(Number(v)).toFixed(d == null ? 2 : d); }
@@ -1895,7 +1939,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
       $("cbHero").style.setProperty("--hero", dI >= 0 ? "var(--up)" : "var(--down)");
       $("cbChg").textContent = sgn(dI); $("cbChg").className = "huge " + cls(dI);
       $("cbIdx").innerHTML = '<span class="' + cls(dI) + '">' + pct(dI / D.prev, 2, true) + '</span>　<span class="muted">' + fmt(D.prev, 0) + " → " + fmt(D.index, 0) + "</span>";
-      var src = isLive ? top : S;
+      var src = S;
       var pos = src.filter(function (r) { return r.pts > 0; }), neg = src.filter(function (r) { return r.pts < 0; });
       var P = sum(pos), N = -sum(neg), T = Math.max(1e-9, P + N);
       $("cbTug").innerHTML = '<i style="width:' + (N / T * 100).toFixed(1) + '%;background:var(--down)"></i><i style="width:' + (P / T * 100).toFixed(1) + '%;background:var(--up)"></i>';
@@ -1942,6 +1986,10 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     });
   }
   $("cbLive").addEventListener("click", function () { CB.mode = "live"; renderContrib(); });
+  setInterval(function () {
+    if (document.hidden || $("view-contrib").hidden || !marketOpen()) return;
+    CB.p = null; renderContrib();
+  }, 60000);
   $("cbClose").addEventListener("click", function () { CB.mode = "close"; renderContrib(); });
   $("cbSortPts").addEventListener("click", function () { CB.sort = "pts"; renderContrib(); });
   $("cbSortCap").addEventListener("click", function () { CB.sort = "cap"; renderContrib(); });
@@ -2313,7 +2361,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     renderBadge();
     if (v === "data") renderSummary();
     if (v === "market") renderMarket();
-    if (v === "contrib") renderContrib();
+    if (v === "contrib") { if (marketOpen() && CB.p && Date.now() - (CB.t || 0) > 60000) CB.p = null; CB.t = CB.t && CB.p ? CB.t : Date.now(); renderContrib(); }
     if (v === "futures") renderFutures();
     if (v === "backtest") setBtPane(LS.get("beat0050.btp") === "b" ? "b" : "m");
     window.scrollTo(0, 0);
@@ -2490,6 +2538,41 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
       location.hash = "#stock"; openStock(tr.getAttribute("data-code"));
     });
   });
+
+
+  /* ---------- 盤中即時報價（GitHub 每 5 分鐘抓一次證交所 MIS） ---------- */
+  var LIVE = { d: null, at: 0, busy: false, timer: null };
+  var LIVE_URL = "https://raw.githubusercontent.com/andycheng0002-netizen/andycheng0002-netizen.github.io/live/live.json";
+  function tpeNow() { var n = new Date(Date.now() + 8 * 3600000); return { day: n.getUTCDay(), hm: n.getUTCHours() * 100 + n.getUTCMinutes() }; }
+  function marketOpen() { var n = tpeNow(); return n.day >= 1 && n.day <= 5 && n.hm >= 900 && n.hm <= 1345; }
+  function loadLive(force) {
+    if (LIVE.busy) return;
+    if (!force && LIVE.d && Date.now() - LIVE.at < 60000) return;
+    LIVE.busy = true;
+    getJSON(LIVE_URL + "?t=" + Date.now()).then(function (j) {
+      return j && j.q ? j : getJSON("data/live.json?t=" + Date.now());
+    }).then(function (j) {
+      LIVE.busy = false;
+      if (j && j.q) { LIVE.d = j; LIVE.at = Date.now(); renderLive(); }
+    });
+  }
+  function renderLive() {
+    var tag = $("sLive"), j = LIVE.d;
+    if (!cur || !STOCKS[cur]) { tag.hidden = true; return; }
+    var s = STOCKS[cur], pr = s.pr || [], lastP = pr[pr.length - 1];
+    var q = j && j.q && j.q[cur];
+    if (!q || j.date !== todayTPE() || (lastP && lastP.d >= j.date)) { tag.hidden = true; return; }
+    var z = q[0], y = q[1], ch = z - y, closed = (j.time || "") >= "13:30:00", after = closed || !marketOpen();
+    $("sPx").textContent = z.toFixed(2);
+    $("sChg").className = "chg " + cls(ch);
+    $("sChg").textContent = (ch > 0 ? "▲ " : ch < 0 ? "▼ " : "") + Math.abs(ch).toFixed(2) + "（" + pct(ch / y, 2, true) + "）";
+    tag.hidden = false;
+    tag.className = "livetag" + (after ? " closed" : "");
+    tag.innerHTML = "<i></i>" + (closed ? "今日收盤 " : after ? "最後成交 " : "盤中 ") + esc((j.time || "").slice(0, 5)) + (after ? "" : "・約 5–10 分鐘更新");
+    $("sDate").textContent = "即時價 " + j.date + " " + (j.time || "").slice(0, 5) + "　訊號依 " + (lastP ? lastP.d : "—") + " 收盤";
+  }
+  setInterval(function () { if (!document.hidden && cur && !$("view-stock").hidden && marketOpen()) loadLive(); }, 60000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && cur) loadLive(true); });
 
   /* ---------- Boot ---------- */
   var saved = LS.get(STORE_KEY);
