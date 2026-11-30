@@ -5,6 +5,7 @@ on:
     - cron: "13 9 * * 1-5"
     - cron: "47 14 * * 1-5"
     - cron: "7,37 1-5 * * 1-5"
+    - cron: "*/5 1-6 * * 1-5"
   push:
     branches: [main]
     paths-ignore: ["data/**"]
@@ -19,12 +20,37 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: update-data
-  cancel-in-progress: false
-
 jobs:
+  # 盤中即時報價：每 5 分鐘抓一次，只存到 live 分支，不重新部署網站
+  live:
+    if: github.event.schedule == '*/5 1-6 * * 1-5'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    concurrency:
+      group: live-quotes
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: 抓即時股價
+        run: |
+          H=$(TZ=Asia/Taipei date +%H%M)
+          if [ "$H" -lt 0855 ] || [ "$H" -gt 1350 ]; then echo "不在盤中，略過"; exit 0; fi
+          git fetch -q --depth 1 origin live 2>/dev/null && git show FETCH_HEAD:live.json > data/live.json 2>/dev/null || rm -f data/live.json
+          python3 fetch_data.py --live
+          mkdir -p /tmp/live && cp data/live.json /tmp/live/live.json
+          cd /tmp/live && git init -q && git checkout -q -b live
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add live.json && git commit -q -m "即時報價"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" live
+
   update:
+    if: github.event.schedule != '*/5 1-6 * * 1-5'
+    concurrency:
+      group: update-data
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 240
     environment:
