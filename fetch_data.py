@@ -483,6 +483,90 @@ def intraday():
     contrib_live(z, prev, t, iso)
 
 
+def live_quotes():
+    """盤中：抓全部上市櫃股票的即時成交價（證交所 MIS），寫到 data/live.json。"""
+    with open(os.path.join(DATA, "index.json"), encoding="utf-8") as fh:
+        idx = json.load(fh)
+    path = os.path.join(DATA, "live.json")
+    old = {}
+    if os.path.exists(path):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                old = json.load(fh)
+        except Exception:
+            old = {}
+    chans = [("otc_" if (len(r) > 2 and r[2] == "上櫃") else "tse_") + r[0] + ".tw" for r in idx["stocks"]]
+    q, d_, t_ = {}, None, None
+    for i in range(0, len(chans), 50):
+        j = get_json(MIS_STOCKS_URL.format(ch="|".join(chans[i:i + 50])), tries=2)
+        for m in (j or {}).get("msgArray", []):
+            code, y = m.get("c"), num(m.get("y"))
+            if not code or not y:
+                continue
+            z = num(m.get("z"))
+            if z is None:   # 這一刻沒有成交：用上一次抓到的價，再沒有就用買一價
+                prev = (old.get("q") or {}).get(code) if old.get("date") == fmt_d(m.get("d")) else None
+                z = prev[0] if prev else num(str(m.get("b", "")).split("_")[0])
+            if z is None:
+                continue
+            q[code] = [z, y, num(m.get("o")), num(m.get("h")), num(m.get("l")), num(m.get("v"))]
+            d_ = d_ or fmt_d(m.get("d"))
+            t_ = max(t_ or "", m.get("t") or "")
+        time.sleep(0.6)
+    if not q:
+        print("即時報價：抓不到", flush=True)
+        return False
+    out = {"date": d_, "time": t_, "updated": dt.datetime.now(TPE).strftime("%Y-%m-%d %H:%M:%S"), "q": q}
+    try:
+        cx = live_contrib(q, {r[0]: r[1] for r in idx["stocks"]}, {r[0] for r in idx["stocks"] if len(r) < 3 or r[2] != "上櫃"})
+        if cx:
+            out["cx"] = cx
+    except Exception as e:
+        print(f"即時貢獻略過：{e}", flush=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(out, fh, ensure_ascii=False, separators=(",", ":"))
+    print(f"即時報價：{len(q)} 檔，{d_} {t_}" + (f"；加權指數 {out['cx']['index']}" if out.get("cx") else ""), flush=True)
+    return True
+
+
+def live_contrib(q, names, listed):
+    """用即時股價算全部上市股票對加權指數的貢獻點數。"""
+    j = get_json(MIS_URL, tries=2)
+    try:
+        m = j["msgArray"][0]
+        z, y = num(m.get("z")) or num(m.get("o")), num(m.get("y"))
+        d, t = fmt_d(m.get("d")), m.get("t")
+    except Exception:
+        return None
+    if not z or not y:
+        return None
+    sp = os.path.join(DATA, "shares.json")
+    if not os.path.exists(sp):
+        return None
+    with open(sp, encoding="utf-8") as fh:
+        shares = json.load(fh).get("shares", {})
+    rows, total = [], 0.0
+    for code, v in q.items():
+        if code not in listed or code not in shares or not STOCK_RE.match(code):
+            continue
+        px, ref = v[0], v[1]
+        total += shares[code] * ref
+        rows.append((code, px, ref, shares[code]))
+    if not total:
+        return None
+    out = []
+    for code, px, ref, sh in rows:
+        chg = px - ref
+        out.append([code, names.get(code, code), px, round(chg, 2), round(chg / ref * 100, 2), round(y * sh * chg / total, 2), round(sh * px / 1e8)])
+    out.sort(key=lambda r: -r[6])
+    return {"date": d, "time": t, "index": z, "prev": y, "stocks": out}
+
+
+def fmt_d(d):
+    d = str(d or "")
+    return f"{d[:4]}-{d[4:6]}-{d[6:8]}" if len(d) == 8 else None
+
+
 def get_raw(url, data=None):
     """抓網頁或 CSV（期交所用 POST，回傳 Big5 文字）。"""
     import urllib.parse
@@ -1622,6 +1706,8 @@ def update_us_margin(closes):
 
 def main():
     os.makedirs(DATA, exist_ok=True)
+    if "--live" in sys.argv:
+        sys.exit(0 if live_quotes() else 1)
     if "--intraday" in sys.argv:
         rebuild()   # 個股檔不進 git，每次部署前都要重新產生
         intraday()
