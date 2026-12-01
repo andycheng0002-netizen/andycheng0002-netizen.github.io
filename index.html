@@ -185,7 +185,11 @@ footer { font-size: 12.5px; color: var(--muted); max-width: 62ch; }
 .obh3, .obt { display: grid; grid-template-columns: 1.1fr 1fr 1fr 1fr; gap: 4px; font-family: var(--font-num); text-align: right; }
 .obh3 { font-size: 11.5px; color: var(--muted); font-family: inherit; padding: 0 4px 4px; }
 .obh3 span:first-child, .obt span:first-child { text-align: left; }
-.obtl { max-height: 330px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.obpager { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.obpager button, .obpager select { background: var(--surface-2); border: 1px solid var(--line); color: var(--fg); font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 999px; }
+.obpager button:disabled { opacity: .35; }
+.obpager span { flex: 1; text-align: center; font-size: 12.5px; color: var(--muted); font-family: var(--font-num); }
+.obtl { max-height: 60vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .obt { padding: 5px 4px; font-size: 14px; border-bottom: 1px solid var(--line); }
 .obt span:first-child { color: var(--muted); }
 .obt.new { animation: obflash 1.2s; }
@@ -480,6 +484,13 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
         <div id="obTrades" hidden>
           <div class="obh3"><span>時間</span><span>成交價</span><span>單量（張）</span><span>累計</span></div>
           <div class="obtl" id="obTl"></div>
+          <div class="obpager">
+            <button type="button" id="obFirst">最新</button>
+            <button type="button" id="obNewer">‹ 較新</button>
+            <span id="obPage">第 1 頁</span>
+            <button type="button" id="obOlder">較舊 ›</button>
+            <select id="obSize" aria-label="每頁筆數"><option value="50">50 筆</option><option value="100">100 筆</option><option value="200">200 筆</option></select>
+          </div>
         </div>
         <div class="small muted" id="obNote">富果即時，每 10 秒更新。</div>
       </div>
@@ -1134,7 +1145,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     renderBxStock(s);
     renderLive();
     loadLive();
-    if (FG.key) { fgQuote(s.code).then(function () { renderLive(); fgTick(s.code); }); if (OB.tab === "t") fgTrades(s.code); }
+    if (FG.key) { fgQuote(s.code).then(function () { renderLive(); fgTick(s.code); }); OB.page = 0; OB.more = true; if (OB.tab === "t") fgTrades(s.code); }
     setPane(pane);
   }
 
@@ -2859,7 +2870,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
 
 
   /* ---------- 五檔報價與成交明細（富果） ---------- */
-  var OB = { tab: LS.get("beat0050.obtab") === "t" ? "t" : "b", trades: {}, lastSerial: {} };
+  var OB = { tab: LS.get("beat0050.obtab") === "t" ? "t" : "b", trades: {}, lastSerial: {}, page: 0, size: +(LS.get("beat0050.obsize") || 50), more: true };
   function obSetTab(t) {
     OB.tab = t; LS.set("beat0050.obtab", t);
     $("obTabB").setAttribute("aria-selected", t === "b"); $("obTabT").setAttribute("aria-selected", t === "t");
@@ -2871,12 +2882,28 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
   function fgTrades(code) {
     if (!FG.key || !code || FG.busy["t" + code]) return Promise.resolve();
     FG.busy["t" + code] = true;
-    return fgGet("intraday/trades/" + encodeURIComponent(code) + "?limit=60").then(function (j) {
+    var pg = OB.page, sz = OB.size;
+    return fgGet("intraday/trades/" + encodeURIComponent(code) + "?limit=" + sz + "&offset=" + pg * sz).then(function (j) {
       FG.busy["t" + code] = false;
+      if (pg !== OB.page || sz !== OB.size || code !== cur) return;
       OB.trades[code] = (j && j.data) || [];
+      OB.more = OB.trades[code].length >= sz;
       renderOB();
     }, function () { FG.busy["t" + code] = false; });
   }
+  function obGo(p) { OB.page = Math.max(0, p); OB.trades[cur] = null; $("obTl").innerHTML = '<div class="small muted" style="padding:8px 4px">載入中…</div>'; fgTrades(cur); obPager(); }
+  function obPager() {
+    var T = (cur && OB.trades[cur]) || [];
+    $("obFirst").disabled = $("obNewer").disabled = OB.page === 0;
+    $("obOlder").disabled = !OB.more;
+    var from = OB.page * OB.size + 1;
+    $("obPage").textContent = "第 " + (OB.page + 1) + " 頁" + (T.length ? "（第 " + from + "–" + (from + T.length - 1) + " 筆）" : "");
+    $("obSize").value = String(OB.size);
+  }
+  $("obFirst").addEventListener("click", function () { obGo(0); });
+  $("obNewer").addEventListener("click", function () { obGo(OB.page - 1); });
+  $("obOlder").addEventListener("click", function () { obGo(OB.page + 1); });
+  $("obSize").addEventListener("change", function () { OB.size = +this.value; LS.set("beat0050.obsize", this.value); obGo(0); });
   function fmtLot(v) { return v == null ? "—" : Math.round(v).toLocaleString(); }
   function renderOB() {
     var P = $("obPanel"), q = cur && FG.q[cur];
@@ -2903,19 +2930,20 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     }
     r += '<div class="rt"><span>五檔委買 ' + fmtLot(tb) + "</span><span>總量 " + fmtLot(q.vol) + "</span><span>五檔委賣 " + fmtLot(ta) + "</span></div>";
     $("obRatio").innerHTML = r;
-    var T = OB.trades[cur] || [], last = OB.lastSerial[cur];
+    var T = OB.trades[cur] || [], last = OB.page === 0 ? OB.lastSerial[cur] : null;
     $("obTl").innerHTML = T.length ? T.map(function (t) {
       var side = t.ask != null && t.price >= t.ask ? "up" : t.bid != null && t.price <= t.bid ? "down" : cls(t.price - q.y);
       var isNew = last != null && t.serial > last;
       var tm = t.time ? new Date((t.time > 1e14 ? t.time / 1000 : t.time) + 8 * 3600000).toISOString().slice(11, 19) : "";
       return '<div class="obt' + (isNew ? " new" : "") + '"><span>' + tm + '</span><span class="' + cls(t.price - q.y) + '">' + (+t.price).toFixed(2) + '</span><span class="' + side + '">' + fmtLot(t.size) + "</span><span>" + fmtLot(t.volume) + "</span></div>";
     }).join("") : '<div class="small muted" style="padding:8px 4px">還沒有成交明細</div>';
-    if (T.length) OB.lastSerial[cur] = T[0].serial;
-    $("obNote").textContent = OB.tab === "t" ? "成交明細：最新 60 筆，紅色單量＝外盤（買方主動）、綠色＝內盤（賣方主動）。富果即時，每 10 秒更新。" : "五檔報價：底線＝漲停或跌停價；「市價」＝不限價格、排最優先的市價單（漲停鎖住時常見）。富果即時，每 10 秒更新。";
+    if (T.length && OB.page === 0) OB.lastSerial[cur] = T[0].serial;
+    obPager();
+    $("obNote").textContent = OB.tab === "t" ? "成交明細：第 1 頁是最新成交，按「較舊」往前翻，可以翻到今天開盤第一筆。紅色單量＝外盤（買方主動）、綠色＝內盤（賣方主動）。停在第 1 頁時每 10 秒自動更新。" : "五檔報價：底線＝漲停或跌停價；「市價」＝不限價格、排最優先的市價單（漲停鎖住時常見）。富果即時，每 10 秒更新。";
   }
   obSetTab(OB.tab);
   setInterval(function () {
-    if (!FG.key || document.hidden || !marketOpen() || !cur || $("view-stock").hidden || OB.tab !== "t") return;
+    if (!FG.key || document.hidden || !marketOpen() || !cur || $("view-stock").hidden || OB.tab !== "t" || OB.page !== 0) return;
     fgTrades(cur);
   }, 10000);
 
