@@ -146,6 +146,15 @@ footer { font-size: 12.5px; color: var(--muted); max-width: 62ch; }
 .fgbtns button:first-child { flex: 1; font: inherit; font-weight: 700; color: #00131f; background: var(--accent); border: none; border-radius: 10px; padding: 11px; }
 .fgmsg { font-size: 14px; min-height: 1.4em; }
 .fgmsg.ok { color: var(--down); } .fgmsg.err { color: var(--crit); }
+.tick { display: flex; flex-direction: column; gap: 6px; }
+.tklg { display: flex; gap: 10px; font-size: 11.5px; color: var(--muted); flex-wrap: wrap; justify-content: flex-end; }
+.tklg span { display: inline-flex; align-items: center; gap: 4px; }
+.tklg i { width: 12px; height: 2.5px; border-radius: 2px; display: inline-block; }
+.tklg i.sp { width: 3px; height: 11px; border-radius: 1px; }
+.tklg i.sp.up { background: var(--up); } .tklg i.sp.dn { background: var(--down); }
+.tkinfo { font-family: var(--font-num); font-size: 12.5px; color: var(--muted); min-height: 1.4em; display: flex; gap: 10px; flex-wrap: wrap; }
+.tkinfo b { color: var(--fg); font-weight: 500; }
+#tkSvg { width: 100%; height: auto; touch-action: pan-y; display: block; }
 .obook { display: flex; flex-direction: column; gap: 10px; }
 .obhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .obratio { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
@@ -431,6 +440,16 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
           <div class="livetag" id="sLive" hidden></div>
           <button type="button" class="kbtn" id="kOpen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 4v16M6 8h-2v6h2M12 3v18M12 6h-2v9h2M18 6v14M18 10h-2v5h2"/></svg>K 線技術分析</button>
         </div>
+      </div>
+
+      <div class="panel tick" id="tkPanel" hidden>
+        <div class="label">分時走勢（江波圖）</div>
+        <div class="obhead">
+          <div class="tklg" style="justify-content:flex-start"><span><i style="background:var(--accent)"></i>成交價</span><span><i style="background:#fff"></i>均價</span><span><i class="sp up"></i>爆量買</span><span><i class="sp dn"></i>爆量賣</span></div>
+        </div>
+        <div class="tkinfo" id="tkInfo"></div>
+        <svg id="tkSvg" viewBox="0 0 360 250" role="img" aria-label="今日分時走勢"></svg>
+        <div class="small muted" id="tkNote">富果 1 分 K，每 30 秒更新。量柱紅＝這一分鐘上漲（買盤較強）、綠＝下跌（賣盤較強）；量超過前 20 分鐘平均 3 倍標示爆量。手指按住圖可看每分鐘數值。</div>
       </div>
 
       <div class="panel obook" id="obPanel" hidden>
@@ -1097,7 +1116,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     renderBxStock(s);
     renderLive();
     loadLive();
-    if (FG.key) { fgQuote(s.code).then(renderLive); if (OB.tab === "t") fgTrades(s.code); }
+    if (FG.key) { fgQuote(s.code).then(function () { renderLive(); fgTick(s.code); }); if (OB.tab === "t") fgTrades(s.code); }
     setPane(pane);
   }
 
@@ -2669,6 +2688,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
   }
   function renderLive() {
     if (typeof renderOB === "function") renderOB();
+    if (typeof renderTick === "function") renderTick();
     var tag = $("sLive"), j = LIVE.d;
     if (!cur || !STOCKS[cur]) { tag.hidden = true; return; }
     var s = STOCKS[cur], pr = s.pr || [], lastP = pr[pr.length - 1];
@@ -2874,6 +2894,106 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     if (!FG.key || document.hidden || !marketOpen() || !cur || $("view-stock").hidden || OB.tab !== "t") return;
     fgTrades(cur);
   }, 10000);
+
+
+  /* ---------- 分時走勢（江波圖）：富果 1 分 K ---------- */
+  var TK = { d: {}, busy: {}, hover: -1 };
+  function tkMin(t) { var h = +t.slice(11, 13), m = +t.slice(14, 16); return (h - 9) * 60 + m; }
+  function fgTick(code) {
+    if (!FG.key || !code || TK.busy[code]) return Promise.resolve();
+    var got = TK.d[code];
+    if (got && Date.now() - got.at < 25000) return Promise.resolve();
+    TK.busy[code] = true;
+    return fgGet("intraday/candles/" + encodeURIComponent(code) + "?timeframe=1").then(function (j) {
+      TK.busy[code] = false;
+      var bars = ((j && j.data) || []).map(function (b) { return { t: String(b.date), m: tkMin(String(b.date)), o: b.open, h: b.high, l: b.low, c: b.close, v: b.volume || 0, a: b.average }; })
+        .filter(function (b) { return b.m >= 0 && b.m <= 270; }).sort(function (a, b) { return a.m - b.m; });
+      TK.d[code] = { bars: bars, date: j && j.date, at: Date.now() };
+      renderTick();
+    }, function () { TK.busy[code] = false; });
+  }
+  function renderTick() {
+    var P = $("tkPanel"), q = cur && FG.q[cur], D = cur && TK.d[cur];
+    if (!FG.key || !q || q.date !== todayTPE() || !D || !D.bars.length) { P.hidden = true; return; }
+    P.hidden = false;
+    var B = D.bars, ref = q.y, etf = /^00/.test(cur), upL = limitPx(ref, true, etf), dnL = limitPx(ref, false, etf);
+    // 均價：富果有 average 就用，沒有就自己用 量×收 累計
+    var cv = 0, cpv = 0;
+    B.forEach(function (b) { cv += b.v; cpv += b.v * b.c; if (b.a == null) b.a = cv ? cpv / cv : b.c; });
+    // 爆量：量 > 前 20 分鐘平均 3 倍，而且至少是全日平均的 2 倍
+    var tot = B.reduce(function (s, b) { return s + b.v; }, 0), dayAvg = tot / B.length;
+    B.forEach(function (b, i) {
+      var w = B.slice(Math.max(0, i - 20), i), av = w.length ? w.reduce(function (s, x) { return s + x.v; }, 0) / w.length : dayAvg;
+      var prevC = i ? B[i - 1].c : ref;
+      b.dir = b.c > prevC ? 1 : b.c < prevC ? -1 : (b.c >= b.o ? 1 : -1);
+      b.spike = i >= 3 && b.v > av * 3 && b.v > dayAvg * 2;
+    });
+    var W = 360, H = 250, L = 4, R = 46, T = 8, PH = 160, VG = 18, VH = 56;
+    var hi = Math.max.apply(null, B.map(function (b) { return Math.max(b.h, b.a); }).concat([ref])), lo = Math.min.apply(null, B.map(function (b) { return Math.min(b.l, b.a); }).concat([ref]));
+    var span = Math.max(hi - ref, ref - lo, ref * 0.005) * 1.08;
+    var y0 = ref - span, y1 = ref + span;
+    function X(m) { return L + (W - L - R) * m / 270; }
+    function Y(v) { return T + PH * (1 - (v - y0) / (y1 - y0)); }
+    var vmax = Math.max(1, Math.min(Math.max.apply(null, B.map(function (b) { return b.v; })), dayAvg * 5));
+    function VY(v) { return T + PH + VG + VH * (1 - Math.min(v, vmax) / vmax); }
+    var g = "";
+    // 格線與刻度（平盤、±%）
+    [1, 0.5, 0, -0.5, -1].forEach(function (f) {
+      var v = ref + span / 1.08 * f, y = Y(v);
+      g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" stroke="' + (f === 0 ? "#5a6170" : "var(--line)") + '"' + (f === 0 ? ' stroke-dasharray="4 3"' : "") + "/>";
+      var c = f > 0 ? "var(--up)" : f < 0 ? "var(--down)" : "var(--muted)";
+      g += '<text x="' + (W - R + 4) + '" y="' + (y + 3.5) + '" font-size="10" fill="' + c + '" ' + MONO + ">" + v.toFixed(v >= 100 ? 1 : 2) + "</text>";
+    });
+    if (upL <= y1) g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(upL) + '" y2="' + Y(upL) + '" stroke="var(--up)" stroke-width="1" opacity=".7"/><text x="' + (L + 2) + '" y="' + (Y(upL) - 3) + '" font-size="10" fill="var(--up)">漲停 ' + upL + "</text>";
+    if (dnL >= y0) g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(dnL) + '" y2="' + Y(dnL) + '" stroke="var(--down)" stroke-width="1" opacity=".7"/><text x="' + (L + 2) + '" y="' + (Y(dnL) + 11) + '" font-size="10" fill="var(--down)">跌停 ' + dnL + "</text>";
+    [[0, "09:00"], [60, "10:00"], [120, "11:00"], [180, "12:00"], [240, ""], [270, "13:30"]].forEach(function (x) {
+      g += '<line x1="' + X(x[0]) + '" x2="' + X(x[0]) + '" y1="' + T + '" y2="' + (T + PH + VG + VH) + '" stroke="var(--line)" opacity=".6"/>';
+      g += '<text x="' + X(x[0]) + '" y="' + (T + PH + 13) + '" font-size="10" fill="var(--muted)" text-anchor="' + (x[0] === 0 ? "start" : x[0] === 270 ? "end" : "middle") + '" ' + MONO + ">" + x[1] + "</text>";
+    });
+    // 爆量直線（穿過價格區）
+    B.forEach(function (b) {
+      if (!b.spike) return;
+      var c = b.dir > 0 ? "var(--up)" : "var(--down)";
+      g += '<line x1="' + X(b.m) + '" x2="' + X(b.m) + '" y1="' + T + '" y2="' + (T + PH) + '" stroke="' + c + '" stroke-width="1.2" stroke-dasharray="2 2" opacity=".85"/>';
+      g += '<path d="M' + (X(b.m) - 4) + " " + (b.dir > 0 ? T + PH - 2 : T + 8) + "l4 " + (b.dir > 0 ? -6 : 6) + "l4 " + (b.dir > 0 ? 6 : -6) + 'z" fill="' + c + '"/>';
+    });
+    // 價格面積＋線、均價線
+    var pts = B.map(function (b) { return X(b.m).toFixed(1) + " " + Y(b.c).toFixed(1); });
+    var last = B[B.length - 1], above = last.c >= ref;
+    g += '<path d="M' + X(B[0].m).toFixed(1) + " " + Y(ref).toFixed(1) + "L" + pts.join("L") + "L" + X(last.m).toFixed(1) + " " + Y(ref).toFixed(1) + 'Z" fill="' + (above ? "rgba(255,79,94,.14)" : "rgba(34,201,138,.14)") + '"/>';
+    g += '<path d="M' + pts.join("L") + '" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linejoin="round"/>';
+    g += '<path d="M' + B.map(function (b) { return X(b.m).toFixed(1) + " " + Y(b.a).toFixed(1); }).join("L") + '" fill="none" stroke="#fff" stroke-width="1.3" opacity=".95"/>';
+    g += '<circle cx="' + X(last.m) + '" cy="' + Y(last.c) + '" r="3" fill="var(--accent)"/>';
+    // 量
+    var bw = Math.max(0.8, (W - L - R) / 270 - 0.3);
+    B.forEach(function (b) {
+      var c = b.dir > 0 ? "var(--up)" : "var(--down)";
+      g += '<rect x="' + (X(b.m) - bw / 2).toFixed(1) + '" y="' + VY(b.v).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + (T + PH + VG + VH - VY(b.v)).toFixed(1) + '" fill="' + c + '" opacity="' + (b.spike ? 1 : 0.55) + '"/>';
+    });
+    g += '<text x="' + (W - R + 4) + '" y="' + (T + PH + VG + 9) + '" font-size="10" fill="var(--muted)" ' + MONO + ">" + fmtLot(vmax) + "</text>";
+    // 十字線
+    var hv = TK.hover >= 0 ? B[Math.min(TK.hover, B.length - 1)] : null, show = hv || last;
+    if (hv) g += '<line x1="' + X(hv.m) + '" x2="' + X(hv.m) + '" y1="' + T + '" y2="' + (T + PH + VG + VH) + '" stroke="#fff" opacity=".5"/><circle cx="' + X(hv.m) + '" cy="' + Y(hv.c) + '" r="3.5" fill="#fff"/>';
+    $("tkSvg").innerHTML = g;
+    var sp = B.filter(function (b) { return b.spike; }), nb = sp.filter(function (b) { return b.dir > 0; }).length;
+    $("tkInfo").innerHTML = "<span>" + show.t.slice(11, 16) + "</span><span>價 <b class=\"" + cls(show.c - ref) + "\">" + show.c.toFixed(2) + "</b></span><span>均 <b>" + show.a.toFixed(2) + "</b></span><span>量 <b>" + fmtLot(show.v) + "</b> 張</span>" +
+      (show.spike ? '<span class="' + (show.dir > 0 ? "up" : "down") + '">● ' + (show.dir > 0 ? "爆量買盤" : "爆量賣盤") + "</span>" : "") +
+      (sp.length ? '<span>今日爆量：<b class="up">買 ' + nb + '</b>／<b class="down">賣 ' + (sp.length - nb) + "</b></span>" : "");
+  }
+  function tkPoint(e) {
+    var D = cur && TK.d[cur]; if (!D || !D.bars.length) return;
+    var r = $("tkSvg").getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 360;
+    var m = (x - 4) / (360 - 4 - 46) * 270, best = 0;
+    D.bars.forEach(function (b, i) { if (Math.abs(b.m - m) < Math.abs(D.bars[best].m - m)) best = i; });
+    TK.hover = best; renderTick();
+  }
+  $("tkSvg").addEventListener("pointerdown", tkPoint);
+  $("tkSvg").addEventListener("pointermove", function (e) { if (e.buttons || e.pointerType === "touch") tkPoint(e); });
+  ["pointerup", "pointerleave", "pointercancel"].forEach(function (ev) { $("tkSvg").addEventListener(ev, function () { setTimeout(function () { TK.hover = -1; renderTick(); }, 1500); }); });
+  setInterval(function () {
+    if (!FG.key || document.hidden || !marketOpen() || !cur || $("view-stock").hidden) return;
+    fgTick(cur);
+  }, 30000);
 
   /* ---------- Boot ---------- */
   var saved = LS.get(STORE_KEY);
