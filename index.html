@@ -156,6 +156,7 @@ footer { font-size: 12.5px; color: var(--muted); max-width: 62ch; }
 .tzfoot { padding: 6px 14px 10px; display: flex; flex-direction: column; gap: 6px; }
 .tzfoot input { width: 100%; }
 .tkalert { color: #1a1500; background: #ffd23f; padding: 1px 8px; border-radius: 6px; font-weight: 700; }
+.tkalert.sell { color: #12081f; background: #c49bff; }
 .tklg { display: flex; gap: 10px; font-size: 11.5px; color: var(--muted); flex-wrap: wrap; justify-content: flex-end; }
 .tklg span { display: inline-flex; align-items: center; gap: 4px; }
 .tklg i { width: 12px; height: 2.5px; border-radius: 2px; display: inline-block; }
@@ -454,11 +455,11 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
       <div class="panel tick" id="tkPanel" hidden>
         <div class="row" style="justify-content:space-between;align-items:center"><div class="label">分時走勢（江波圖）</div><button type="button" class="tzbtn" id="tkZoomBtn" aria-label="放大江波圖"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>放大</button></div>
         <div class="obhead">
-          <div class="tklg" style="justify-content:flex-start"><span><i style="background:var(--accent)"></i>成交價</span><span><i style="background:#fff"></i>均價</span><span><i class="sp up"></i>爆量買</span><span><i class="sp dn"></i>爆量賣</span><span><b style="color:#ffd23f">⚡</b>爆量買前兆</span></div>
+          <div class="tklg" style="justify-content:flex-start"><span><i style="background:var(--accent)"></i>成交價</span><span><i style="background:#fff"></i>均價</span><span><i class="sp up"></i>爆量買</span><span><i class="sp dn"></i>爆量賣</span><span><b style="color:#ffd23f">⚡</b>買前兆</span><span><b style="color:#c49bff">⚡</b>賣前兆</span></div>
         </div>
         <div class="tkinfo" id="tkInfo"></div>
         <svg id="tkSvg" viewBox="0 0 360 250" role="img" aria-label="今日分時走勢"></svg>
-        <div class="small muted" id="tkNote">富果 1 分 K，每 30 秒更新。量柱紅＝這一分鐘上漲（買盤較強）、綠＝下跌（賣盤較強）；量超過前 20 分鐘平均 3 倍標示爆量。⚡爆量買前兆：價格在均價線上、貼近 10 分鐘高點、近 5 分鐘量放大 1.5 倍以上但還沒爆量、5 根裡至少 3 根上漲；上方會統計今天前兆之後真的爆量的比例。這是參考訊號，不保證會爆量。按「放大」可以全螢幕縮放。</div>
+        <div class="small muted" id="tkNote">富果 1 分 K，每 30 秒更新。量柱紅＝這一分鐘上漲（買盤較強）、綠＝下跌（賣盤較強）；量超過前 20 分鐘平均 3 倍標示爆量。⚡黃色＝爆量買前兆：價格在均價線上、貼近 10 分鐘高點、近 5 分鐘量放大 1.5 倍以上但還沒爆量、5 根裡至少 3 根上漲。⚡紫色＝爆量賣前兆：條件相反（均價線下、貼近 10 分鐘低點、量放大、多數下跌）。上方會統計今天前兆之後真的爆量的比例。這是參考訊號，不保證會爆量。按「放大」可以全螢幕縮放。</div>
       </div>
 
       <div class="panel obook" id="obPanel" hidden>
@@ -695,7 +696,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
         <div class="small muted" style="margin:6px 0 4px">前 50 大權值股。左邊綠色拖累指數、右邊紅色拉抬，長度依貢獻點數（平方根比例，避免台積電蓋過其他）。</div>
         <div class="dv" id="cbDv"></div>
       </section>
-      <div class="small muted">貢獻點數 ≈ 昨日加權指數 × 該股市值變動 ÷ 昨日上市總市值，依證交所收盤價和已發行股數計算，和券商軟體可能小有差異。盤中每 30 分鐘更新，只計算前 50 大權值股。</div>
+      <div class="small muted" id="cbNote">貢獻點數 ≈ 昨日加權指數 × 該股市值變動 ÷ 昨日上市總市值，依證交所收盤價和已發行股數計算，和券商軟體可能小有差異。</div>
     </div>
   </div>
 
@@ -875,7 +876,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
   <div class="tzbar"><button type="button" id="tzOut">－ 縮小</button><span id="tzRange">整天</span><button type="button" id="tzIn">＋ 放大</button><button type="button" id="tzAll">整天</button></div>
   <div class="tkinfo tzinfo" id="tzInfo"></div>
   <svg id="tzSvg" role="img" aria-label="放大的分時走勢"></svg>
-  <div class="tzfoot"><input type="range" id="tzPan" min="15" max="270" value="270" aria-label="往前後拖曳時間"><div class="small muted">雙指在圖上張開／捏合可以縮放；單指按住看每分鐘數值；下方拉桿往前後移動。手機橫放看得更清楚。⚡黃色＝爆量買前兆（亮黃＝之後 10 分鐘內真的爆量買）。</div></div>
+  <div class="tzfoot"><input type="range" id="tzPan" min="15" max="270" value="270" aria-label="往前後拖曳時間"><div class="small muted">雙指在圖上張開／捏合可以縮放；單指按住看每分鐘數值；下方拉桿往前後移動。手機橫放看得更清楚。⚡黃色＝爆量買前兆、紫色＝爆量賣前兆（顏色亮＝之後 10 分鐘內真的爆量，暗＝沒有）。</div></div>
 </div>
 
 <div class="fgsheet" id="fgSheet" hidden role="dialog" aria-modal="true" aria-labelledby="fgTitle">
@@ -2060,6 +2061,11 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
         if (D === CB.live && D) { D = Object.assign({}, D, { index: FG.ix.z, prev: FG.ix.y, time: FG.ix.time, fg: true }); }
         else if (!CB.live) { CB.live = { date: FG.ix.date, time: FG.ix.time, index: FG.ix.z, prev: FG.ix.y, stocks: [], fg: true }; D = CB.live; }
       }
+      // GitHub 的盤中個股資料還沒到：用富果抓前 30 大權值股自己算
+      if (D && D.fg && FG.cx && FG.cx.date === todayTPE() && (!D.stocks.length || FG.cx.t > (D.date + " " + D.time))) {
+        D = Object.assign({}, D, { stocks: FG.cx.stocks, fgcx: true });
+      }
+      if (D && D.fg && !D.stocks.length && !D.fgcx) fgContrib();
       $("cbSeg").hidden = !CB.live;
       var liveSel = !!(D && (D === CB.live || D.fg));
       $("cbLive").setAttribute("aria-selected", liveSel);
@@ -2067,7 +2073,8 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
       if (!D || !D.stocks || (!D.stocks.length && !D.fg)) { $("cbEmpty").hidden = false; $("cbBody").hidden = true; return; }
       $("cbEmpty").hidden = true; $("cbBody").hidden = false;
       var isLive = D === CB.live || !!D.fg;
-      $("cbWhen").textContent = "權值股貢獻・" + D.date.slice(5).replace("-", "/") + (isLive || D.fg ? " " + String(D.time).slice(0, D.fg ? 8 : 5) + (D.fg ? " 指數富果即時" : " 盤中") : " 收盤");
+      $("cbWhen").textContent = "權值股貢獻・" + D.date.slice(5).replace("-", "/") + (isLive || D.fg ? " " + String(D.time).slice(0, D.fg ? 8 : 5) + (D.fgcx ? " 富果即時（前 30 大）" : D.fg ? " 指數富果即時" : " 盤中") : " 收盤");
+      $("cbNote").textContent = D.fgcx ? "貢獻點數 ≈ 昨日加權指數 × 該股市值變動 ÷ 昨日上市總市值。盤中目前用富果即時股價計算前 30 大權值股（每分鐘更新），其他股票合併在「其他」。" : isLive ? "貢獻點數 ≈ 昨日加權指數 × 該股市值變動 ÷ 昨日上市總市值。盤中每 5 分鐘更新全部上市股票（GitHub 排程），和券商軟體可能小有差異。" : "貢獻點數 ≈ 昨日加權指數 × 該股市值變動 ÷ 昨日上市總市值，依證交所收盤價和已發行股數計算，和券商軟體可能小有差異。";
       var S = D.stocks.map(function (r) { return { c: r[0], n: r[1], p: r[2], chg: r[3], pct: r[4], pts: r[5], cap: r[6] }; });
       var top = S.slice(0, 50), dI = D.index - D.prev;
       function sum(a) { return a.reduce(function (s, r) { return s + r.pts; }, 0); }
@@ -2940,29 +2947,29 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
       b.dir = b.c > prevC ? 1 : b.c < prevC ? -1 : (b.c >= b.o ? 1 : -1);
       b.spike = i >= 3 && b.v > av * 3 && b.v > dayAvg * 2;
     });
-    // 前兆：價在均價上、貼近 10 分鐘高點、近 5 分鐘量逐步放大（1.5 倍以上但還沒爆量）、5 根裡至少 3 根上漲
-    var lastPre = -99;
+    // 前兆（買）：價在均價上、貼近 10 分鐘高點、近 5 分鐘量逐步放大（1.5 倍以上但還沒爆量）、5 根裡至少 3 根上漲
+    // 前兆（賣）：反過來——價在均價下、貼近 10 分鐘低點、量逐步放大、5 根裡至少 3 根下跌
+    var lastPre = { 1: -99, "-1": -99 };
     B.forEach(function (b, i) {
-      b.pre = false;
+      b.pre = 0;
       if (i < 25) return;
       var w5 = B.slice(i - 4, i + 1), w20 = B.slice(i - 24, i - 4);
       var v5 = w5.reduce(function (s, x) { return s + x.v; }, 0) / 5, v20 = w20.reduce(function (s, x) { return s + x.v; }, 0) / 20;
-      var hi10 = Math.max.apply(null, B.slice(i - 9, i + 1).map(function (x) { return x.c; }));
+      var c10 = B.slice(i - 9, i + 1).map(function (x) { return x.c; }), hi10 = Math.max.apply(null, c10), lo10 = Math.min.apply(null, c10);
       var ups = w5.filter(function (x) { return x.dir > 0; }).length, rising = w5[4].v >= w5[0].v;
-      var anySpike = w5.some(function (x) { return x.spike; });
-      if (b.c > b.a && b.c >= hi10 * 0.998 && v20 > 0 && v5 >= v20 * 1.5 && ups >= 3 && rising && !anySpike && i - lastPre >= 10) { b.pre = true; lastPre = i; }
+      var anySpike = w5.some(function (x) { return x.spike; }), volOk = v20 > 0 && v5 >= v20 * 1.5 && rising && !anySpike;
+      if (volOk && b.c > b.a && b.c >= hi10 * 0.998 && ups >= 3 && i - lastPre[1] >= 10) { b.pre = 1; lastPre[1] = i; }
+      else if (volOk && b.c < b.a && b.c <= lo10 * 1.002 && 5 - ups >= 3 && i - lastPre["-1"] >= 10) { b.pre = -1; lastPre["-1"] = i; }
     });
-    // 自我驗證：前兆後 10 分鐘內有沒有真的爆量買
-    var pres = 0, hits = 0;
+    // 自我驗證：前兆後 10 分鐘內有沒有真的出現同方向的爆量
+    var st = { dayAvg: dayAvg, 1: { n: 0, hit: 0 }, "-1": { n: 0, hit: 0 } };
     B.forEach(function (b, i) {
       if (!b.pre) return;
-      var fut = B.slice(i + 1, i + 11);
-      if (fut.length < 10 && i + 10 > B.length - 1 && !fut.some(function (x) { return x.spike && x.dir > 0; })) { b.wait = true; return; }
-      pres++;
-      b.hit = fut.some(function (x) { return x.spike && x.dir > 0; });
-      if (b.hit) hits++;
+      var fut = B.slice(i + 1, i + 11), ok = fut.some(function (x) { return x.spike && x.dir === b.pre; });
+      if (fut.length < 10 && !ok) { b.wait = true; return; }
+      st[b.pre].n++; b.hit = ok; if (ok) st[b.pre].hit++;
     });
-    return { dayAvg: dayAvg, pres: pres, hits: hits };
+    return st;
   }
   function tkDraw(svg, B, ref, st, opt) {
     var W = opt.W, H = opt.H, L = 4, R = 46, T = 8, VH = opt.VH, VG = 18, PH = H - T - VG - VH - 4;
@@ -3008,11 +3015,12 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
       gi += '<path d="M' + vb.map(function (b) { return X(b.m).toFixed(1) + " " + Y(b.a).toFixed(1); }).join("L") + '" fill="none" stroke="#fff" stroke-width="' + (opt.big ? 1.6 : 1.3) + '" opacity=".95"/>';
       if (B[B.length - 1] === last) gi += '<circle cx="' + X(last.m) + '" cy="' + Y(last.c) + '" r="3" fill="var(--accent)"/>';
     }
-    // 前兆：黃色閃電標記
+    // 前兆：買＝黃色閃電（在價格上方），賣＝紫色閃電（在價格下方）
     B.forEach(function (b) {
       if (!b.pre || b.m < m0 || b.m > m1) return;
-      var x = X(b.m), y = Y(b.c) - 12, col = b.hit ? "#ffd23f" : b.wait ? "#ffd23f" : "#8a7a3a";
-      gi += '<g transform="translate(' + x + "," + y + ')"><circle r="7.5" fill="#1a1500" stroke="' + col + '" stroke-width="1.4"/><path d="M1.2-5L-3 .8h2.6L-1.4 5 3 -.9H.4z" fill="' + col + '"/></g>';
+      var buy = b.pre > 0, x = X(b.m), y = Y(b.c) + (buy ? -12 : 12);
+      var col = buy ? (b.hit || b.wait ? "#ffd23f" : "#8a7a3a") : (b.hit || b.wait ? "#c49bff" : "#6a5a8a");
+      gi += '<g transform="translate(' + x + "," + y + ')"><circle r="7.5" fill="' + (buy ? "#1a1500" : "#140d22") + '" stroke="' + col + '" stroke-width="1.4"/><path d="M1.2-5L-3 .8h2.6L-1.4 5 3 -.9H.4z" fill="' + col + '"' + (buy ? "" : ' transform="scale(1,-1)"') + "/></g>";
     });
     gi += "</g>";
     g += gi;
@@ -3034,13 +3042,15 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     var show = hv || B[B.length - 1];
     // 連續幾分鐘都爆量算同一波
     var sp = B.filter(function (b, i) { return b.spike && !(i && B[i - 1].spike && B[i - 1].dir === b.dir); }), nb = sp.filter(function (b) { return b.dir > 0; }).length;
-    var lastPre = B.filter(function (b) { return b.pre; }).slice(-1)[0];
+    var lastB = B.filter(function (b) { return b.pre > 0; }).slice(-1)[0], lastS = B.filter(function (b) { return b.pre < 0; }).slice(-1)[0];
     var h = "<span>" + show.t.slice(11, 16) + "</span><span>價 <b class=\"" + cls(show.c - ref) + "\">" + show.c.toFixed(2) + "</b></span><span>均 <b>" + show.a.toFixed(2) + "</b></span><span>量 <b>" + fmtLot(show.v) + "</b> 張</span>" +
       (show.spike ? '<span class="' + (show.dir > 0 ? "up" : "down") + '">● ' + (show.dir > 0 ? "爆量買盤" : "爆量賣盤") + "</span>" : "") +
-      (show.pre ? '<span style="color:#ffd23f">⚡ 爆量買前兆' + (show.hit ? "（之後真的爆量）" : show.wait ? "（觀察中）" : "（之後沒爆量）") + "</span>" : "");
+      (show.pre ? '<span style="color:' + (show.pre > 0 ? "#ffd23f" : "#c49bff") + '">⚡ ' + (show.pre > 0 ? "爆量買前兆" : "爆量賣前兆") + (show.hit ? "（之後真的爆量）" : show.wait ? "（觀察中）" : "（之後沒爆量）") + "</span>" : "");
     h += '<span>今日爆量波數：<b class="up">買 ' + nb + '</b>／<b class="down">賣 ' + (sp.length - nb) + "</b></span>";
-    h += '<span style="color:#ffd23f">⚡ 前兆 ' + (st.pres + (lastPre && lastPre.wait ? 1 : 0)) + " 次" + (st.pres ? "，10 分鐘內接爆量買 " + st.hits + " 次（" + Math.round(st.hits / st.pres * 100) + "%）" : "") + "</span>";
-    if (lastPre && lastPre.wait) h += '<span class="tkalert">⚡ ' + lastPre.t.slice(11, 16) + " 出現爆量買前兆，觀察中</span>";
+    function rate(k, nm, col) { var x = st[k]; return '<span style="color:' + col + '">⚡ ' + nm + "前兆 " + x.n + " 次" + (x.n ? "，10 分鐘內真的爆量 " + x.hit + " 次（" + Math.round(x.hit / x.n * 100) + "%）" : "") + "</span>"; }
+    h += rate(1, "買", "#ffd23f") + rate(-1, "賣", "#c49bff");
+    if (lastB && lastB.wait) h += '<span class="tkalert">⚡ ' + lastB.t.slice(11, 16) + " 出現爆量買前兆，觀察中</span>";
+    if (lastS && lastS.wait) h += '<span class="tkalert sell">⚡ ' + lastS.t.slice(11, 16) + " 出現爆量賣前兆，觀察中</span>";
     return h;
   }
   function renderTick() {
@@ -3135,6 +3145,42 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     if (!FG.key || document.hidden || !marketOpen() || !cur || $("view-stock").hidden) return;
     fgTick(cur);
   }, 30000);
+
+
+  /* ---------- 富果：前 30 大權值股即時貢獻（GitHub 盤中資料沒到時的備援） ---------- */
+  function fgContrib() {
+    if (!FG.key || FG.cxBusy || !CB.close || !CB.close.stocks) return;
+    if (FG.cx && Date.now() - FG.cx.at < 55000) return;
+    FG.cxBusy = true;
+    var base = CB.close.stocks, totalPrev = base.reduce(function (s, r) { return s + (r[6] || 0); }, 0) * 1e8;
+    var top = base.slice().sort(function (a, b) { return (b[6] || 0) - (a[6] || 0); }).slice(0, 30);
+    var out = [], i = 0;
+    function next() {
+      if (i >= top.length) {
+        FG.cxBusy = false;
+        if (out.length) {
+          var prevIdx = (FG.ix && FG.ix.y) || CB.close.index;
+          FG.cx = { date: todayTPE(), at: Date.now(), t: todayTPE() + " " + ((FG.ix && FG.ix.time) || ""), stocks: out.map(function (r) {
+            var sh = r.cap * 1e8 / r.close, chg = r.z - r.y;
+            return [r.c, r.n, r.z, +chg.toFixed(2), +(chg / r.y * 100).toFixed(2), +(prevIdx * sh * chg / totalPrev).toFixed(2), Math.round(sh * r.z / 1e8)];
+          }).sort(function (a, b) { return b[6] - a[6]; }) };
+          renderContrib();
+        }
+        return;
+      }
+      var r = top[i++];
+      fgGet("intraday/quote/" + r[0]).then(function (j) {
+        var q = fgParse(j);
+        if (q && q.date === todayTPE()) out.push({ c: r[0], n: r[1], close: r[2], cap: r[6], z: q.z, y: q.y });
+      }, function () {}).then(function () { setTimeout(next, 120); });
+    }
+    next();
+  }
+  setInterval(function () {
+    if (!FG.key || document.hidden || !marketOpen() || $("view-contrib").hidden) return;
+    if (CB.live && CB.live.stocks && CB.live.stocks.length && !CB.live.fg) return;
+    fgContrib();
+  }, 60000);
 
   /* ---------- Boot ---------- */
   var saved = LS.get(STORE_KEY);
