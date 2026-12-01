@@ -171,15 +171,19 @@ footer { font-size: 12.5px; color: var(--muted); max-width: 62ch; }
 .obt span:first-child { color: var(--muted); }
 .obt.new { animation: obflash 1.2s; }
 @keyframes obflash { from { background: rgba(92,200,255,.18); } to { background: transparent; } }
-.limtag { display: inline-flex; align-items: center; gap: 7px; align-self: flex-end; margin: 4px 0 2px; padding: 4px 12px 4px 9px; border-radius: 999px; font-weight: 800; font-size: 15px; letter-spacing: 1px; }
-.limtag i { width: 12px; height: 12px; border-radius: 50%; }
-.limtag.up { background: rgba(255,79,94,.16); color: var(--up); border: 1px solid rgba(255,79,94,.55); }
-.limtag.up i { background: var(--up); box-shadow: 0 0 10px 2px rgba(255,79,94,.85); animation: limblink 1.2s infinite; }
-.limtag.dn { background: rgba(34,201,138,.14); color: var(--down); border: 1px solid rgba(34,201,138,.5); }
-.limtag.dn i { background: var(--down); box-shadow: 0 0 10px 2px rgba(34,201,138,.8); animation: limblink 1.2s infinite; }
-@keyframes limblink { 50% { opacity: .35; } }
-.quote .px.limup { color: var(--up); text-shadow: 0 0 18px rgba(255,79,94,.45); }
-.quote .px.limdn { color: var(--down); }
+.limtag { position: relative; display: inline-flex; align-items: center; gap: 9px; align-self: flex-end; margin: 6px 0 4px; padding: 7px 18px 7px 11px; border-radius: 999px; font-weight: 900; font-size: 18px; letter-spacing: 2px; color: #fff; }
+.limtag i { position: relative; width: 18px; height: 18px; border-radius: 50%; flex: none; }
+.limtag i::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid currentColor; animation: limring 1.4s ease-out infinite; }
+.limtag.up { background: linear-gradient(180deg, #ff6b78 0%, #e8283c 100%); box-shadow: 0 0 0 1px rgba(255,140,150,.7), 0 6px 26px rgba(255,50,70,.6), inset 0 1px 0 rgba(255,255,255,.35); text-shadow: 0 1px 2px rgba(120,0,10,.5); }
+.limtag.up i { color: #fff; background: radial-gradient(circle at 38% 35%, #fff 0 22%, #ffd6da 38%, #ff2a40 75%); box-shadow: 0 0 10px 3px rgba(255,255,255,.75), 0 0 22px 6px rgba(255,40,60,.9); }
+.limtag.dn { background: linear-gradient(180deg, #3fe0a2 0%, #12a66e 100%); box-shadow: 0 0 0 1px rgba(120,240,190,.7), 0 6px 26px rgba(20,200,130,.5), inset 0 1px 0 rgba(255,255,255,.35); text-shadow: 0 1px 2px rgba(0,70,40,.5); }
+.limtag.dn i { color: #fff; background: radial-gradient(circle at 38% 35%, #fff 0 22%, #d4ffe9 38%, #10c27e 75%); box-shadow: 0 0 10px 3px rgba(255,255,255,.7), 0 0 22px 6px rgba(20,210,140,.85); }
+@keyframes limring { 0% { transform: scale(1); opacity: .9; } 100% { transform: scale(2.4); opacity: 0; } }
+.quote .px.limup, .quote .px.limdn { color: #fff; padding: 2px 16px 4px; border-radius: 14px; text-shadow: 0 2px 4px rgba(0,0,0,.25); }
+.quote .px.limup { background: linear-gradient(180deg, #ff5f6d 0%, #d81f35 100%); box-shadow: 0 0 0 2px rgba(255,150,160,.55), 0 8px 30px rgba(255,40,60,.55); }
+.quote .px.limdn { background: linear-gradient(180deg, #35d99b 0%, #0f9a64 100%); box-shadow: 0 0 0 2px rgba(120,240,190,.5), 0 8px 30px rgba(20,200,130,.45); }
+.quote.limup { padding: 12px 14px; margin: 0 -14px; border-radius: 16px; box-shadow: inset 0 0 0 2px rgba(255,79,94,.85), 0 0 24px rgba(255,60,80,.25); background: linear-gradient(180deg, rgba(255,60,80,.22), rgba(255,60,80,.06)); }
+.quote.limdn { padding: 12px 14px; margin: 0 -14px; border-radius: 16px; box-shadow: inset 0 0 0 2px rgba(34,201,138,.8), 0 0 24px rgba(20,200,130,.2); background: linear-gradient(180deg, rgba(34,201,138,.2), rgba(34,201,138,.05)); }
 .livetag { font-size: 12px; color: var(--muted); margin-top: 2px; display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .livetag i { width: 7px; height: 7px; border-radius: 50%; background: var(--down); box-shadow: 0 0 0 0 rgba(34,201,138,.6); animation: livepulse 1.8s infinite; }
 .livetag.closed i { background: var(--muted); animation: none; }
@@ -2718,15 +2722,15 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     return Math.round(v * 100) / 100;
   }
   function setLimit(code, z, ref, flag, done) {
-    var el = $("sLim"), px = $("sPx");
-    px.classList.remove("limup", "limdn");
+    var el = $("sLim"), px = $("sPx"), box = px.closest(".quote");
+    px.classList.remove("limup", "limdn"); if (box) box.classList.remove("limup", "limdn");
     if (!code || z == null || !ref) { el.hidden = true; return; }
     var etf = /^00/.test(code), up = flag === "up" || Math.abs(z - limitPx(ref, true, etf)) < 0.001, dn = flag === "dn" || Math.abs(z - limitPx(ref, false, etf)) < 0.001;
     if (!up && !dn) { el.hidden = true; return; }
     el.hidden = false;
     el.className = "limtag " + (up ? "up" : "dn");
     el.innerHTML = "<i></i>" + (up ? "漲停" : "跌停") + (done ? "" : "中");
-    px.classList.add(up ? "limup" : "limdn");
+    px.classList.add(up ? "limup" : "limdn"); if (box) box.classList.add(up ? "limup" : "limdn");
   }
   function fgParse(j) {
     var z = j.lastPrice != null ? j.lastPrice : j.closePrice != null ? j.closePrice : j.lastTrade && j.lastTrade.price;
@@ -2840,8 +2844,8 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     var mx = Math.max.apply(null, bids.concat(asks).map(function (x) { return x.size || 0; }).concat([1]));
     function row(x, side) {
       if (!x) return '<div class="obr"><span>—</span><span>—</span></div>';
-      var p = x.price, ch = p - q.y, lim = Math.abs(p - up) < 0.001 || Math.abs(p - dn) < 0.001;
-      var ps = '<span class="p ' + cls(ch) + '">' + (p == null ? "市價" : p.toFixed(2)) + "</span>", ss = "<span>" + fmtLot(x.size) + "</span>";
+      var p = x.price, mkt = p == null || +p === 0, ch = mkt ? 0 : p - q.y, lim = !mkt && (Math.abs(p - up) < 0.001 || Math.abs(p - dn) < 0.001);
+      var ps = '<span class="p ' + (mkt ? (side === "b" ? "up" : "down") : cls(ch)) + '">' + (mkt ? "市價" : (+p).toFixed(2)) + "</span>", ss = "<span>" + fmtLot(x.size) + "</span>";
       return '<div class="obr' + (lim ? " lim" : "") + '"><i class="bar" style="width:' + ((x.size || 0) / mx * 100).toFixed(0) + '%"></i>' + (side === "b" ? ss + ps : ps + ss) + "</div>";
     }
     var bh = "", ah = "";
@@ -2863,7 +2867,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
       return '<div class="obt' + (isNew ? " new" : "") + '"><span>' + tm + '</span><span class="' + cls(t.price - q.y) + '">' + (+t.price).toFixed(2) + '</span><span class="' + side + '">' + fmtLot(t.size) + "</span><span>" + fmtLot(t.volume) + "</span></div>";
     }).join("") : '<div class="small muted" style="padding:8px 4px">還沒有成交明細</div>';
     if (T.length) OB.lastSerial[cur] = T[0].serial;
-    $("obNote").textContent = OB.tab === "t" ? "成交明細：最新 60 筆，紅色單量＝外盤（買方主動）、綠色＝內盤（賣方主動）。富果即時，每 10 秒更新。" : "五檔報價：底線＝漲停或跌停價。富果即時，每 10 秒更新。";
+    $("obNote").textContent = OB.tab === "t" ? "成交明細：最新 60 筆，紅色單量＝外盤（買方主動）、綠色＝內盤（賣方主動）。富果即時，每 10 秒更新。" : "五檔報價：底線＝漲停或跌停價；「市價」＝不限價格、排最優先的市價單（漲停鎖住時常見）。富果即時，每 10 秒更新。";
   }
   obSetTab(OB.tab);
   setInterval(function () {
