@@ -128,6 +128,24 @@ footer { font-size: 12.5px; color: var(--muted); max-width: 62ch; }
 .quote { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
 .quote .px { font-family: var(--font-num); font-size: 32px; font-weight: 500; line-height: 1.1; }
 .quote .chg { font-family: var(--font-num); font-size: 15px; }
+.fgchip { display: inline-flex; align-items: center; gap: 7px; align-self: flex-start; margin-top: 2px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font: inherit; font-size: 13px; }
+.fgchip i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.fgchip.on { color: var(--fg); border-color: #24513f; }
+.fgchip.on i { background: var(--down); }
+.fgchip.bad { color: var(--crit); border-color: #5a2430; }
+.fgchip.bad i { background: var(--crit); }
+.linkbtn { background: none; border: none; color: var(--accent); font: inherit; padding: 0; text-decoration: underline; }
+.fgsheet { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.6); display: flex; align-items: flex-end; justify-content: center; }
+.fgbox { width: 100%; max-width: 560px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px 18px 0 0; padding: 14px 16px calc(18px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 10px; }
+.fgbox .kh { display: flex; justify-content: space-between; align-items: center; }
+.fgbox .kh h2 { font-size: 18px; }
+.fgbox .kh button, .fgbtns .ghost { background: var(--surface-2); border: 1px solid var(--line); color: var(--fg); padding: 6px 14px; border-radius: 999px; font: inherit; }
+.fgbox input[type=password], .fgbox input[type=text] { font: inherit; font-size: 16px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; font-family: var(--font-num); }
+.fgshow { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.fgbtns { display: flex; gap: 8px; }
+.fgbtns button:first-child { flex: 1; font: inherit; font-weight: 700; color: #00131f; background: var(--accent); border: none; border-radius: 10px; padding: 11px; }
+.fgmsg { font-size: 14px; min-height: 1.4em; }
+.fgmsg.ok { color: var(--down); } .fgmsg.err { color: var(--crit); }
 .livetag { font-size: 12px; color: var(--muted); margin-top: 2px; display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .livetag i { width: 7px; height: 7px; border-radius: 50%; background: var(--down); box-shadow: 0 0 0 0 rgba(34,201,138,.6); animation: livepulse 1.8s infinite; }
 .livetag.closed i { background: var(--muted); animation: none; }
@@ -359,6 +377,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
       <button type="submit">查詢</button>
     </form>
     <div class="recent" id="recent"></div>
+    <button type="button" class="fgchip" id="fgChip"><i></i><span id="fgChipT">設定富果即時報價</span></button>
     <div class="msg err" id="searchMsg"></div>
 
     <div id="stockBody" class="view">
@@ -762,10 +781,22 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
   </div>
 </div>
 
+<div class="fgsheet" id="fgSheet" hidden role="dialog" aria-modal="true" aria-labelledby="fgTitle">
+  <div class="fgbox">
+    <div class="kh"><h2 id="fgTitle">富果即時報價</h2><button type="button" id="fgClose">關閉</button></div>
+    <p class="small">貼上富果（Fugle）行情 API 金鑰。金鑰<b>只存在這支手機的 app 裡</b>，不會上傳到 GitHub，也不會傳給 Claude。設定後：個股頁每 10 秒更新股價、貢獻頁加權指數每 10 秒更新、K 線可以看 1／5／15／30／60 分 K。</p>
+    <input type="password" id="fgKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="貼上 API Key" aria-label="富果 API 金鑰">
+    <label class="small fgshow"><input type="checkbox" id="fgShow"> 顯示金鑰</label>
+    <div class="fgbtns"><button type="button" id="fgSave">儲存並測試</button><button type="button" id="fgClear" class="ghost">清除金鑰</button></div>
+    <div class="fgmsg" id="fgMsg"></div>
+    <p class="small muted">免費方案每分鐘有次數上限，app 已經控制在上限內。金鑰外洩時，到富果開發者網站重新產生一組即可，舊的會失效。</p>
+  </div>
+</div>
+
 <div class="ksheet" id="kSheet" hidden role="dialog" aria-modal="true" aria-labelledby="kTitle">
   <div class="kh"><h2 id="kTitle">K 線</h2><button type="button" id="kClose">關閉</button></div>
   <div class="kbar" id="kIntv" aria-label="K 線週期">
-    <button type="button" data-i="1" class="soon">1分</button><button type="button" data-i="5" class="soon">5分</button><button type="button" data-i="15" class="soon">15分</button><button type="button" data-i="30" class="soon">30分</button><button type="button" data-i="60" class="soon">60分</button><button type="button" data-i="D" aria-pressed="true">日線</button><button type="button" data-i="W">週線</button><button type="button" data-i="M">月線</button>
+    <button type="button" data-i="1">1分</button><button type="button" data-i="5">5分</button><button type="button" data-i="15">15分</button><button type="button" data-i="30">30分</button><button type="button" data-i="60">60分</button><button type="button" data-i="D" aria-pressed="true">日線</button><button type="button" data-i="W">週線</button><button type="button" data-i="M">月線</button>
   </div>
   <div class="kbar ind" id="kInd" aria-label="技術指標">
     <button type="button" data-s="vol" aria-pressed="true">Vol</button><button type="button" data-s="macd" aria-pressed="true">MACD</button><button type="button" data-s="wr" aria-pressed="true">威廉</button><button type="button" data-s="dmi" aria-pressed="true">DMI</button><button type="button" data-s="kd" aria-pressed="true">KD</button><button type="button" data-s="rsi" aria-pressed="true">RSI</button>
@@ -1004,6 +1035,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     renderBxStock(s);
     renderLive();
     loadLive();
+    if (FG.key) fgQuote(s.code).then(renderLive);
     setPane(pane);
   }
 
@@ -1926,13 +1958,18 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
   function renderContrib() {
     loadContrib().then(function () {
       var D = CB.mode === "live" && CB.live ? CB.live : CB.close;
+      if (FG.ix && FG.ix.date === todayTPE() && CB.mode === "live" && (!CB.close || FG.ix.date > CB.close.date)) {
+        if (D === CB.live && D) { D = Object.assign({}, D, { index: FG.ix.z, prev: FG.ix.y, time: FG.ix.time, fg: true }); }
+        else if (!CB.live) { CB.live = { date: FG.ix.date, time: FG.ix.time, index: FG.ix.z, prev: FG.ix.y, stocks: [], fg: true }; D = CB.live; }
+      }
       $("cbSeg").hidden = !CB.live;
-      $("cbLive").setAttribute("aria-selected", D === CB.live);
-      $("cbClose").setAttribute("aria-selected", D !== CB.live);
-      if (!D || !D.stocks || !D.stocks.length) { $("cbEmpty").hidden = false; $("cbBody").hidden = true; return; }
+      var liveSel = !!(D && (D === CB.live || D.fg));
+      $("cbLive").setAttribute("aria-selected", liveSel);
+      $("cbClose").setAttribute("aria-selected", !liveSel);
+      if (!D || !D.stocks || (!D.stocks.length && !D.fg)) { $("cbEmpty").hidden = false; $("cbBody").hidden = true; return; }
       $("cbEmpty").hidden = true; $("cbBody").hidden = false;
-      var isLive = D === CB.live;
-      $("cbWhen").textContent = "權值股貢獻・" + D.date.slice(5).replace("-", "/") + (isLive ? " " + String(D.time).slice(0, 5) + " 盤中" : " 收盤");
+      var isLive = D === CB.live || !!D.fg;
+      $("cbWhen").textContent = "權值股貢獻・" + D.date.slice(5).replace("-", "/") + (isLive || D.fg ? " " + String(D.time).slice(0, D.fg ? 8 : 5) + (D.fg ? " 指數富果即時" : " 盤中") : " 收盤");
       var S = D.stocks.map(function (r) { return { c: r[0], n: r[1], p: r[2], chg: r[3], pct: r[4], pts: r[5], cap: r[6] }; });
       var top = S.slice(0, 50), dI = D.index - D.prev;
       function sum(a) { return a.reduce(function (s, r) { return s + r.pts; }, 0); }
@@ -2139,7 +2176,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
   /* ---------- K 線技術分析（自建圖表，證交所資料） ---------- */
   var KL = { iv: "D", on: null, n: 0, end: 0, cur: -1, bars: [], ind: null };
   try { KL.iv = LS.get("beat0050.kiv2") || "D"; KL.on = JSON.parse(LS.get("beat0050.kon") || "null"); } catch (e) {}
-  if (["D", "W", "M"].indexOf(KL.iv) < 0) KL.iv = "D";
+  if (["D", "W", "M"].indexOf(KL.iv) < 0 && !LS.get("beat0050.fugle")) KL.iv = "D";
   var K_ALL = ["vol", "macd", "wr", "dmi", "kd", "rsi"];
   if (!KL.on) KL.on = K_ALL.slice();
 
@@ -2275,21 +2312,29 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     // crosshair
     g.strokeStyle = col.fg; g.globalAlpha = .35; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(X(ci), 0); g.lineTo(X(ci), H); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
     var bc = B[ci], prev = ci > 0 ? B[ci - 1].c : bc.o, chg = bc.c - prev;
-    $("kInfo").innerHTML = "<b>" + bc.d.replace(/-/g, "/") + (KL.iv === "W" ? " 週" : KL.iv === "M" ? " 月" : "") + "</b>　開 <b>" + bc.o + "</b>　高 <b>" + bc.h + "</b>　低 <b>" + bc.l + "</b>　收 <b class=\"" + cls(chg) + "\">" + bc.c + "</b>　<span class=\"" + cls(chg) + "\">" + (chg >= 0 ? "+" : "") + chg.toFixed(2) + "（" + pct(chg / prev, 2, true) + "）</span>　量 <b>" + fmt(bc.v, 0) + "</b> 張";
+    $("kInfo").innerHTML = "<b>" + bc.d.replace(/-/g, "/") + (KL.iv === "W" ? " 週" : KL.iv === "M" ? " 月" : KL.iv === "D" ? "" : "（" + KL.iv + " 分）") + "</b>　開 <b>" + bc.o + "</b>　高 <b>" + bc.h + "</b>　低 <b>" + bc.l + "</b>　收 <b class=\"" + cls(chg) + "\">" + bc.c + "</b>　<span class=\"" + cls(chg) + "\">" + (chg >= 0 ? "+" : "") + chg.toFixed(2) + "（" + pct(chg / prev, 2, true) + "）</span>　量 <b>" + fmt(bc.v, 0) + "</b> 張";
   }
   function kSetup() {
-    var s = STOCKS[cur];
-    KL.bars = aggBars((s && s.k) || [], KL.iv);
+    var s = STOCKS[cur], minute = ["D", "W", "M"].indexOf(KL.iv) < 0;
+    if (minute) {
+      var mk = cur + "|" + KL.iv, got = FG.k[mk];
+      if (!got || (marketOpen() && Date.now() - got.at > 60000)) {
+        if (!got) { KL.bars = []; KL.ind = calcInd([]); $("kInfo").innerHTML = "分 K 載入中…"; kDraw(); }
+        fgCandles(cur, KL.iv).then(function () { if (!$("kSheet").hidden && ["D", "W", "M"].indexOf(KL.iv) < 0 && (!got || KL.end >= KL.bars.length)) kSetup(); }, function (e) { $("kInfo").innerHTML = '<span class="down">分 K 讀取失敗：' + esc(fgErrText(e)) + "</span>"; });
+        if (!got) return;
+      }
+      KL.bars = got.bars;
+    } else KL.bars = aggBars((s && s.k) || [], KL.iv);
     KL.ind = calcInd(KL.bars);
     var n = KL.bars.length;
-    KL.n = Math.min(n, KL.iv === "D" ? 90 : KL.iv === "W" ? 80 : 60);
+    KL.n = Math.min(n, KL.iv === "D" ? 90 : KL.iv === "W" ? 80 : KL.iv === "M" ? 60 : 80);
     KL.end = n; KL.cur = -1;
     var pan = $("kPan"); pan.min = Math.min(n, KL.n); pan.max = n; pan.value = n;
     $("kTitle").textContent = (cur || "") + " " + (NAMES[cur] || "") + "　K 線";
     document.querySelectorAll("#kIntv button").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-i") === KL.iv); });
     document.querySelectorAll("#kInd button").forEach(function (b) { b.setAttribute("aria-pressed", KL.on.indexOf(b.getAttribute("data-s")) >= 0); });
     var first = n ? KL.bars[0].d.replace(/-/g, "/") : "";
-    $("kNote").textContent = "資料來源：證交所每日開高低收與成交量（" + first + " 起），盤後更新；已還原股票分割，未還原除息。手指在圖上滑動看每根 K 棒的數值，下方拉桿往前看，－／＋ 縮放。";
+    $("kNote").textContent = minute ? "資料來源：富果行情 API 的 " + KL.iv + " 分 K（" + first + " 起），盤中每分鐘更新；沒有成交的分鐘不會有 K 棒。手指在圖上滑動看數值，下方拉桿往前看，－／＋ 縮放。" : "資料來源：證交所每日開高低收與成交量（" + first + " 起），盤後更新；已還原股票分割，未還原除息。手指在圖上滑動看每根 K 棒的數值，下方拉桿往前看，－／＋ 縮放。";
     kDraw();
   }
   function kPoint(e) {
@@ -2312,7 +2357,11 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
   $("kIntv").addEventListener("click", function (e) {
     var b = e.target.closest("button[data-i]"); if (!b) return;
     var iv = b.getAttribute("data-i");
-    if (["D", "W", "M"].indexOf(iv) < 0) { $("kInfo").innerHTML = "<b>分鐘 K 製作中</b>：需要富果行情 API 金鑰（方案 2），完成後這幾個按鈕就能使用。"; return; }
+    if (["D", "W", "M"].indexOf(iv) < 0 && !FG.key) {
+      $("kInfo").innerHTML = '<b>分鐘 K 需要富果金鑰</b>　<button type="button" class="linkbtn" id="kFg">設定富果即時報價 ›</button>';
+      $("kFg").onclick = function () { fgOpen(); };
+      return;
+    }
     KL.iv = iv; LS.set("beat0050.kiv2", iv); kSetup();
   });
   $("kInd").addEventListener("click", function (e) {
@@ -2361,7 +2410,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     renderBadge();
     if (v === "data") renderSummary();
     if (v === "market") renderMarket();
-    if (v === "contrib") { if (marketOpen() && CB.p && Date.now() - (CB.t || 0) > 60000) CB.p = null; CB.t = CB.t && CB.p ? CB.t : Date.now(); renderContrib(); }
+    if (v === "contrib") { if (marketOpen() && CB.p && Date.now() - (CB.t || 0) > 60000) CB.p = null; CB.t = CB.t && CB.p ? CB.t : Date.now(); renderContrib(); if (FG.key) fgQuote("IX0001").then(function () { if (FG.ix) renderContrib(); }); }
     if (v === "futures") renderFutures();
     if (v === "backtest") setBtPane(LS.get("beat0050.btp") === "b" ? "b" : "m");
     window.scrollTo(0, 0);
@@ -2560,6 +2609,8 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     var tag = $("sLive"), j = LIVE.d;
     if (!cur || !STOCKS[cur]) { tag.hidden = true; return; }
     var s = STOCKS[cur], pr = s.pr || [], lastP = pr[pr.length - 1];
+    var fq = FG.q[cur];
+    if (fq && fq.date === todayTPE() && !(lastP && lastP.d >= fq.date)) j = { date: fq.date, time: fq.time, fugle: true, q: {} }, j.q[cur] = [fq.z, fq.y];
     var q = j && j.q && j.q[cur];
     if (!q || j.date !== todayTPE() || (lastP && lastP.d >= j.date)) { tag.hidden = true; return; }
     var z = q[0], y = q[1], ch = z - y, closed = (j.time || "") >= "13:30:00", after = closed || !marketOpen();
@@ -2568,11 +2619,109 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     $("sChg").textContent = (ch > 0 ? "▲ " : ch < 0 ? "▼ " : "") + Math.abs(ch).toFixed(2) + "（" + pct(ch / y, 2, true) + "）";
     tag.hidden = false;
     tag.className = "livetag" + (after ? " closed" : "");
-    tag.innerHTML = "<i></i>" + (closed ? "今日收盤 " : after ? "最後成交 " : "盤中 ") + esc((j.time || "").slice(0, 5)) + (after ? "" : "・約 5–10 分鐘更新");
+    tag.innerHTML = "<i></i>" + (closed ? "今日收盤 " : after ? "最後成交 " : "盤中 ") + esc((j.time || "").slice(0, j.fugle ? 8 : 5)) + (after ? "" : j.fugle ? "・富果即時" : "・約 5–10 分鐘更新");
     $("sDate").textContent = "即時價 " + j.date + " " + (j.time || "").slice(0, 5) + "　訊號依 " + (lastP ? lastP.d : "—") + " 收盤";
   }
   setInterval(function () { if (!document.hidden && cur && !$("view-stock").hidden && marketOpen()) loadLive(); }, 60000);
   document.addEventListener("visibilitychange", function () { if (!document.hidden && cur) loadLive(true); });
+
+
+  /* ---------- 富果（Fugle）行情 API：金鑰只存在這支手機 ---------- */
+  var FG = { key: LS.get("beat0050.fugle") || "", q: {}, ix: null, k: {}, state: "", busy: {} };
+  var FG_BASE = "https://api.fugle.tw/marketdata/v1.0/stock/";
+  function fgGet(path, key) {
+    return fetch(FG_BASE + path, { headers: { "X-API-KEY": key || FG.key }, cache: "no-store" }).then(function (r) {
+      if (!r.ok) { var e = new Error("HTTP " + r.status); e.status = r.status; throw e; }
+      return r.json();
+    }, function (err) { var e = new Error("連線失敗"); e.status = 0; throw e; });
+  }
+  function fgErrText(e) {
+    var st = e && e.status;
+    return st === 401 || st === 403 ? "金鑰不正確或沒有權限" : st === 429 ? "超過每分鐘次數上限，稍後會自動恢復" : st === 404 ? "查無資料" : st === 0 ? "連不到富果（網路問題或瀏覽器擋住）" : (e && e.message) || "未知錯誤";
+  }
+  function fgTime(j) {
+    var us = j.lastUpdated || (j.lastTrade && j.lastTrade.time) || j.closeTime;
+    if (!us) return "";
+    var ms = us > 1e14 ? us / 1000 : us > 1e11 ? us : us * 1000;
+    return new Date(ms + 8 * 3600000).toISOString().slice(11, 19);
+  }
+  function fgParse(j) {
+    var z = j.lastPrice != null ? j.lastPrice : j.closePrice != null ? j.closePrice : j.lastTrade && j.lastTrade.price;
+    var y = j.previousClose != null ? j.previousClose : j.referencePrice;
+    if (z == null && j.change != null && y != null) z = y + j.change;
+    if (z == null || y == null) return null;
+    return { z: +z, y: +y, date: j.date, time: fgTime(j) };
+  }
+  function fgChip() {
+    var c = $("fgChip");
+    c.className = "fgchip" + (FG.key ? (FG.state === "bad" ? " bad" : " on") : "");
+    $("fgChipT").textContent = !FG.key ? "設定富果即時報價" : FG.state === "bad" ? "富果連線有問題，點這裡查看" : "富果即時報價：已開啟";
+  }
+  function fgQuote(code) {
+    if (!FG.key || !code || FG.busy[code]) return Promise.resolve();
+    FG.busy[code] = true;
+    return fgGet("intraday/quote/" + encodeURIComponent(code)).then(function (j) {
+      FG.busy[code] = false;
+      var q = fgParse(j); if (!q) return;
+      if (code === "IX0001") FG.ix = q; else FG.q[code] = q;
+      if (FG.state !== "ok") { FG.state = "ok"; fgChip(); }
+    }, function (e) {
+      FG.busy[code] = false; FG.lastErr = fgErrText(e);
+      if (e.status !== 429) { FG.state = "bad"; fgChip(); }
+    });
+  }
+  function fgCandles(code, tf) {
+    var days = { 1: 4, 5: 14, 15: 30, 30: 60, 60: 120 }[tf] || 14;
+    var to = todayTPE(), from = new Date(Date.parse(to) - days * 86400000).toISOString().slice(0, 10);
+    function conv(arr) { return (arr || []).map(function (b) { return { d: String(b.date).slice(0, 16).replace("T", " "), o: b.open, h: b.high, l: b.low, c: b.close, v: b.volume || 0 }; }); }
+    var hist = fgGet("historical/candles/" + code + "?timeframe=" + tf + "&from=" + from + "&to=" + to + "&fields=open,high,low,close,volume&sort=asc")
+      .then(function (j) { return conv(j.data); }, function (e) { if (e.status === 404) return []; throw e; });
+    var intra = fgGet("intraday/candles/" + code + "?timeframe=" + tf).then(function (j) { return conv(j.data); }, function () { return []; });
+    return Promise.all([hist, intra]).then(function (a) {
+      var m = {}; a[0].concat(a[1]).forEach(function (b) { m[b.d] = b; });
+      var bars = Object.keys(m).sort().map(function (k) { return m[k]; });
+      if (!bars.length) { var e = new Error("查無分 K 資料"); e.status = 404; throw e; }
+      FG.k[code + "|" + tf] = { bars: bars, at: Date.now() };
+    });
+  }
+  function fgOpen() {
+    $("fgKey").value = FG.key; $("fgShow").checked = false; $("fgKey").type = "password";
+    $("fgMsg").className = "fgmsg"; $("fgMsg").textContent = FG.key ? (FG.state === "bad" ? "上次連線失敗：" + (FG.lastErr || "") : "已設定金鑰。") : "";
+    $("fgSheet").hidden = false;
+  }
+  $("fgChip").addEventListener("click", fgOpen);
+  $("fgClose").addEventListener("click", function () { $("fgSheet").hidden = true; });
+  $("fgSheet").addEventListener("click", function (e) { if (e.target === $("fgSheet")) $("fgSheet").hidden = true; });
+  $("fgShow").addEventListener("change", function () { $("fgKey").type = this.checked ? "text" : "password"; });
+  $("fgSave").addEventListener("click", function () {
+    var k = $("fgKey").value.trim();
+    if (!k) { $("fgMsg").className = "fgmsg err"; $("fgMsg").textContent = "請先貼上金鑰"; return; }
+    $("fgMsg").className = "fgmsg"; $("fgMsg").textContent = "測試中…";
+    fgGet("intraday/quote/2330", k).then(function (j) {
+      FG.key = k; LS.set("beat0050.fugle", k); FG.state = "ok"; fgChip();
+      var q = fgParse(j);
+      $("fgMsg").className = "fgmsg ok";
+      $("fgMsg").textContent = "連線成功！" + (q ? "台積電 " + q.z + "（" + (q.date || "") + " " + q.time + "）" : "");
+      if (cur) { fgQuote(cur).then(renderLive); }
+    }, function (e) {
+      $("fgMsg").className = "fgmsg err";
+      $("fgMsg").textContent = "測試失敗：" + fgErrText(e) + (e.status === 0 ? "。如果金鑰確定正確，可能是富果不允許從網頁直接連線，請截圖給 Claude。" : "");
+    });
+  });
+  $("fgClear").addEventListener("click", function () {
+    FG.key = ""; FG.q = {}; FG.ix = null; FG.k = {}; FG.state = ""; LS.set("beat0050.fugle", "");
+    $("fgKey").value = ""; $("fgMsg").className = "fgmsg"; $("fgMsg").textContent = "已清除。"; fgChip();
+    if (["D", "W", "M"].indexOf(KL.iv) < 0) { KL.iv = "D"; LS.set("beat0050.kiv2", "D"); }
+    renderLive();
+  });
+  fgChip();
+  // 個股頁：每 10 秒；貢獻頁：加權指數每 10 秒；K 線分 K：每 60 秒
+  setInterval(function () {
+    if (!FG.key || document.hidden || !marketOpen()) return;
+    if (cur && !$("view-stock").hidden) fgQuote(cur).then(renderLive);
+    if (!$("view-contrib").hidden) fgQuote("IX0001").then(function () { if (FG.ix) renderContrib(); });
+    if (!$("kSheet").hidden && ["D", "W", "M"].indexOf(KL.iv) < 0 && KL.end >= KL.bars.length && Date.now() % 60000 < 10000) kSetup();
+  }, 10000);
 
   /* ---------- Boot ---------- */
   var saved = LS.get(STORE_KEY);
