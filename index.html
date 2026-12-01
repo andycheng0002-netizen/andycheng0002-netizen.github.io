@@ -146,6 +146,40 @@ footer { font-size: 12.5px; color: var(--muted); max-width: 62ch; }
 .fgbtns button:first-child { flex: 1; font: inherit; font-weight: 700; color: #00131f; background: var(--accent); border: none; border-radius: 10px; padding: 11px; }
 .fgmsg { font-size: 14px; min-height: 1.4em; }
 .fgmsg.ok { color: var(--down); } .fgmsg.err { color: var(--crit); }
+.obook { display: flex; flex-direction: column; gap: 10px; }
+.obhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.obratio { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+.obratio .rb { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: var(--line); }
+.obratio .rb i { display: block; height: 100%; }
+.obratio .rt { display: flex; justify-content: space-between; color: var(--muted); font-family: var(--font-num); }
+.obgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.obh, .obr { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; font-family: var(--font-num); }
+.obh { font-size: 11.5px; color: var(--muted); padding: 0 6px 4px; font-family: inherit; }
+.obh span:first-child, .obr span:first-child { text-align: left; }
+.obh span:last-child, .obr span:last-child { text-align: right; }
+.obr { position: relative; padding: 6px 6px; font-size: 14.5px; border-radius: 6px; overflow: hidden; }
+.obr .bar { position: absolute; top: 2px; bottom: 2px; border-radius: 4px; opacity: .22; z-index: 0; }
+.obr span { position: relative; z-index: 1; }
+.obcol:not(.ask) .obr .bar { right: 0; background: var(--up); }
+.obcol.ask .obr .bar { left: 0; background: var(--down); }
+.obr.lim span.p { font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+.obh3, .obt { display: grid; grid-template-columns: 1.1fr 1fr 1fr 1fr; gap: 4px; font-family: var(--font-num); text-align: right; }
+.obh3 { font-size: 11.5px; color: var(--muted); font-family: inherit; padding: 0 4px 4px; }
+.obh3 span:first-child, .obt span:first-child { text-align: left; }
+.obtl { max-height: 330px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.obt { padding: 5px 4px; font-size: 14px; border-bottom: 1px solid var(--line); }
+.obt span:first-child { color: var(--muted); }
+.obt.new { animation: obflash 1.2s; }
+@keyframes obflash { from { background: rgba(92,200,255,.18); } to { background: transparent; } }
+.limtag { display: inline-flex; align-items: center; gap: 7px; align-self: flex-end; margin: 4px 0 2px; padding: 4px 12px 4px 9px; border-radius: 999px; font-weight: 800; font-size: 15px; letter-spacing: 1px; }
+.limtag i { width: 12px; height: 12px; border-radius: 50%; }
+.limtag.up { background: rgba(255,79,94,.16); color: var(--up); border: 1px solid rgba(255,79,94,.55); }
+.limtag.up i { background: var(--up); box-shadow: 0 0 10px 2px rgba(255,79,94,.85); animation: limblink 1.2s infinite; }
+.limtag.dn { background: rgba(34,201,138,.14); color: var(--down); border: 1px solid rgba(34,201,138,.5); }
+.limtag.dn i { background: var(--down); box-shadow: 0 0 10px 2px rgba(34,201,138,.8); animation: limblink 1.2s infinite; }
+@keyframes limblink { 50% { opacity: .35; } }
+.quote .px.limup { color: var(--up); text-shadow: 0 0 18px rgba(255,79,94,.45); }
+.quote .px.limdn { color: var(--down); }
 .livetag { font-size: 12px; color: var(--muted); margin-top: 2px; display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .livetag i { width: 7px; height: 7px; border-radius: 50%; background: var(--down); box-shadow: 0 0 0 0 rgba(34,201,138,.6); animation: livepulse 1.8s infinite; }
 .livetag.closed i { background: var(--muted); animation: none; }
@@ -388,10 +422,33 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
         </div>
         <div style="text-align:right">
           <div class="px" id="sPx"></div>
+          <div class="limtag" id="sLim" hidden></div>
           <div class="chg" id="sChg"></div>
           <div class="livetag" id="sLive" hidden></div>
           <button type="button" class="kbtn" id="kOpen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 4v16M6 8h-2v6h2M12 3v18M12 6h-2v9h2M18 6v14M18 10h-2v5h2"/></svg>K 線技術分析</button>
         </div>
+      </div>
+
+      <div class="panel obook" id="obPanel" hidden>
+        <div class="obhead">
+          <div class="seg mini" role="tablist" aria-label="五檔與明細">
+            <button role="tab" id="obTabB" aria-selected="true">五檔報價</button>
+            <button role="tab" id="obTabT" aria-selected="false">成交明細</button>
+          </div>
+          <span class="small muted" id="obTime"></span>
+        </div>
+        <div id="obBook">
+          <div class="obratio" id="obRatio"></div>
+          <div class="obgrid">
+            <div class="obcol"><div class="obh"><span>買量</span><span>買價</span></div><div id="obBids"></div></div>
+            <div class="obcol ask"><div class="obh"><span>賣價</span><span>賣量</span></div><div id="obAsks"></div></div>
+          </div>
+        </div>
+        <div id="obTrades" hidden>
+          <div class="obh3"><span>時間</span><span>成交價</span><span>單量（張）</span><span>累計</span></div>
+          <div class="obtl" id="obTl"></div>
+        </div>
+        <div class="small muted" id="obNote">富果即時，每 10 秒更新。</div>
       </div>
 
       <div class="signal" id="sigCard">
@@ -1011,12 +1068,13 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     $("sDate").textContent = dates.join("　") || "沒有資料";
     if (lastP) {
       $("sPx").textContent = lastP.c.toFixed(2);
+      setLimit(s.code, lastP.c, pr.length > 1 ? pr[pr.length - 2].c : null, null, true);
       if (pr.length > 1) {
         var prev = pr[pr.length - 2].c, ch = lastP.c - prev;
         $("sChg").className = "chg " + cls(ch);
         $("sChg").textContent = (ch > 0 ? "▲ " : ch < 0 ? "▼ " : "") + Math.abs(ch).toFixed(2) + "（" + pct(ch / prev, 2, true) + "）";
       } else $("sChg").textContent = "";
-    } else { $("sPx").textContent = "—"; $("sChg").textContent = "沒有股價資料"; $("sChg").className = "chg muted"; }
+    } else { $("sPx").textContent = "—"; $("sChg").textContent = "沒有股價資料"; $("sChg").className = "chg muted"; setLimit(); }
 
     var sig = computeSignal(pr, ir);
     var card = $("sigCard"); card.className = "signal " + sig.call;
@@ -1035,7 +1093,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     renderBxStock(s);
     renderLive();
     loadLive();
-    if (FG.key) fgQuote(s.code).then(renderLive);
+    if (FG.key) { fgQuote(s.code).then(renderLive); if (OB.tab === "t") fgTrades(s.code); }
     setPane(pane);
   }
 
@@ -2606,6 +2664,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     });
   }
   function renderLive() {
+    if (typeof renderOB === "function") renderOB();
     var tag = $("sLive"), j = LIVE.d;
     if (!cur || !STOCKS[cur]) { tag.hidden = true; return; }
     var s = STOCKS[cur], pr = s.pr || [], lastP = pr[pr.length - 1];
@@ -2615,6 +2674,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     if (!q || j.date !== todayTPE() || (lastP && lastP.d >= j.date)) { tag.hidden = true; return; }
     var z = q[0], y = q[1], ch = z - y, closed = (j.time || "") >= "13:30:00", after = closed || !marketOpen();
     $("sPx").textContent = z.toFixed(2);
+    setLimit(cur, z, y, j.fugle && fq ? fq.lim : null, closed || after);
     $("sChg").className = "chg " + cls(ch);
     $("sChg").textContent = (ch > 0 ? "▲ " : ch < 0 ? "▼ " : "") + Math.abs(ch).toFixed(2) + "（" + pct(ch / y, 2, true) + "）";
     tag.hidden = false;
@@ -2645,12 +2705,38 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     var ms = us > 1e14 ? us / 1000 : us > 1e11 ? us : us * 1000;
     return new Date(ms + 8 * 3600000).toISOString().slice(11, 19);
   }
+  // 台股跳動單位與漲跌停價（參考價 ±10%，往內取到跳動單位）
+  function tickOf(px, etf) {
+    if (etf) return px < 50 ? 0.01 : 0.05;
+    return px < 10 ? 0.01 : px < 50 ? 0.05 : px < 100 ? 0.1 : px < 500 ? 0.5 : px < 1000 ? 1 : 5;
+  }
+  function limitPx(ref, up, etf) {
+    var raw = ref * (up ? 1.1 : 0.9), t = tickOf(raw, etf);
+    var v = up ? Math.floor(raw / t + 1e-6) * t : Math.ceil(raw / t - 1e-6) * t;
+    var t2 = tickOf(v, etf);   // 跨級距時用新級距再取一次
+    if (t2 !== t) v = up ? Math.floor(raw / t2 + 1e-6) * t2 : Math.ceil(raw / t2 - 1e-6) * t2;
+    return Math.round(v * 100) / 100;
+  }
+  function setLimit(code, z, ref, flag, done) {
+    var el = $("sLim"), px = $("sPx");
+    px.classList.remove("limup", "limdn");
+    if (!code || z == null || !ref) { el.hidden = true; return; }
+    var etf = /^00/.test(code), up = flag === "up" || Math.abs(z - limitPx(ref, true, etf)) < 0.001, dn = flag === "dn" || Math.abs(z - limitPx(ref, false, etf)) < 0.001;
+    if (!up && !dn) { el.hidden = true; return; }
+    el.hidden = false;
+    el.className = "limtag " + (up ? "up" : "dn");
+    el.innerHTML = "<i></i>" + (up ? "漲停" : "跌停") + (done ? "" : "中");
+    px.classList.add(up ? "limup" : "limdn");
+  }
   function fgParse(j) {
     var z = j.lastPrice != null ? j.lastPrice : j.closePrice != null ? j.closePrice : j.lastTrade && j.lastTrade.price;
-    var y = j.previousClose != null ? j.previousClose : j.referencePrice;
+    var y = j.referencePrice != null ? j.referencePrice : j.previousClose;
     if (z == null && j.change != null && y != null) z = y + j.change;
     if (z == null || y == null) return null;
-    return { z: +z, y: +y, date: j.date, time: fgTime(j) };
+    var lim = j.isLimitUpPrice || j.isLimitUpBid ? "up" : j.isLimitDownPrice || j.isLimitDownAsk ? "dn" : null;
+    var tot = j.total || {};
+    return { z: +z, y: +y, date: j.date, time: fgTime(j), lim: lim, bids: j.bids || [], asks: j.asks || [],
+      vol: tot.tradeVolume, atBid: tot.tradeVolumeAtBid, atAsk: tot.tradeVolumeAtAsk };
   }
   function fgChip() {
     var c = $("fgChip");
@@ -2721,6 +2807,68 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     if (cur && !$("view-stock").hidden) fgQuote(cur).then(renderLive);
     if (!$("view-contrib").hidden) fgQuote("IX0001").then(function () { if (FG.ix) renderContrib(); });
     if (!$("kSheet").hidden && ["D", "W", "M"].indexOf(KL.iv) < 0 && KL.end >= KL.bars.length && Date.now() % 60000 < 10000) kSetup();
+  }, 10000);
+
+
+  /* ---------- 五檔報價與成交明細（富果） ---------- */
+  var OB = { tab: LS.get("beat0050.obtab") === "t" ? "t" : "b", trades: {}, lastSerial: {} };
+  function obSetTab(t) {
+    OB.tab = t; LS.set("beat0050.obtab", t);
+    $("obTabB").setAttribute("aria-selected", t === "b"); $("obTabT").setAttribute("aria-selected", t === "t");
+    $("obBook").hidden = t !== "b"; $("obTrades").hidden = t !== "t";
+    if (t === "t" && cur) fgTrades(cur);
+  }
+  $("obTabB").addEventListener("click", function () { obSetTab("b"); });
+  $("obTabT").addEventListener("click", function () { obSetTab("t"); });
+  function fgTrades(code) {
+    if (!FG.key || !code || FG.busy["t" + code]) return Promise.resolve();
+    FG.busy["t" + code] = true;
+    return fgGet("intraday/trades/" + encodeURIComponent(code) + "?limit=60").then(function (j) {
+      FG.busy["t" + code] = false;
+      OB.trades[code] = (j && j.data) || [];
+      renderOB();
+    }, function () { FG.busy["t" + code] = false; });
+  }
+  function fmtLot(v) { return v == null ? "—" : Math.round(v).toLocaleString(); }
+  function renderOB() {
+    var P = $("obPanel"), q = cur && FG.q[cur];
+    if (!FG.key || !q || q.date !== todayTPE()) { P.hidden = true; return; }
+    P.hidden = false;
+    $("obTime").textContent = q.time ? q.time : "";
+    var etf = /^00/.test(cur), up = limitPx(q.y, true, etf), dn = limitPx(q.y, false, etf);
+    var bids = (q.bids || []).slice(0, 5), asks = (q.asks || []).slice(0, 5);
+    var mx = Math.max.apply(null, bids.concat(asks).map(function (x) { return x.size || 0; }).concat([1]));
+    function row(x, side) {
+      if (!x) return '<div class="obr"><span>—</span><span>—</span></div>';
+      var p = x.price, ch = p - q.y, lim = Math.abs(p - up) < 0.001 || Math.abs(p - dn) < 0.001;
+      var ps = '<span class="p ' + cls(ch) + '">' + (p == null ? "市價" : p.toFixed(2)) + "</span>", ss = "<span>" + fmtLot(x.size) + "</span>";
+      return '<div class="obr' + (lim ? " lim" : "") + '"><i class="bar" style="width:' + ((x.size || 0) / mx * 100).toFixed(0) + '%"></i>' + (side === "b" ? ss + ps : ps + ss) + "</div>";
+    }
+    var bh = "", ah = "";
+    for (var i = 0; i < 5; i++) { bh += row(bids[i], "b"); ah += row(asks[i], "a"); }
+    $("obBids").innerHTML = bh; $("obAsks").innerHTML = ah;
+    var tb = bids.reduce(function (a, x) { return a + (x.size || 0); }, 0), ta = asks.reduce(function (a, x) { return a + (x.size || 0); }, 0);
+    var inn = q.atBid, out = q.atAsk, r = "";
+    if (inn != null && out != null && inn + out > 0) {
+      r += '<div class="rt"><span class="down">內盤 ' + fmtLot(inn) + "（" + Math.round(inn / (inn + out) * 100) + '%）</span><span class="up">外盤 ' + fmtLot(out) + "（" + Math.round(out / (inn + out) * 100) + "%）</span></div>";
+      r += '<div class="rb"><i style="width:' + (inn / (inn + out) * 100).toFixed(1) + '%;background:var(--down)"></i><i style="flex:1;background:var(--up)"></i></div>';
+    }
+    r += '<div class="rt"><span>五檔委買 ' + fmtLot(tb) + "</span><span>總量 " + fmtLot(q.vol) + "</span><span>五檔委賣 " + fmtLot(ta) + "</span></div>";
+    $("obRatio").innerHTML = r;
+    var T = OB.trades[cur] || [], last = OB.lastSerial[cur];
+    $("obTl").innerHTML = T.length ? T.map(function (t) {
+      var side = t.ask != null && t.price >= t.ask ? "up" : t.bid != null && t.price <= t.bid ? "down" : cls(t.price - q.y);
+      var isNew = last != null && t.serial > last;
+      var tm = t.time ? new Date((t.time > 1e14 ? t.time / 1000 : t.time) + 8 * 3600000).toISOString().slice(11, 19) : "";
+      return '<div class="obt' + (isNew ? " new" : "") + '"><span>' + tm + '</span><span class="' + cls(t.price - q.y) + '">' + (+t.price).toFixed(2) + '</span><span class="' + side + '">' + fmtLot(t.size) + "</span><span>" + fmtLot(t.volume) + "</span></div>";
+    }).join("") : '<div class="small muted" style="padding:8px 4px">還沒有成交明細</div>';
+    if (T.length) OB.lastSerial[cur] = T[0].serial;
+    $("obNote").textContent = OB.tab === "t" ? "成交明細：最新 60 筆，紅色單量＝外盤（買方主動）、綠色＝內盤（賣方主動）。富果即時，每 10 秒更新。" : "五檔報價：底線＝漲停或跌停價。富果即時，每 10 秒更新。";
+  }
+  obSetTab(OB.tab);
+  setInterval(function () {
+    if (!FG.key || document.hidden || !marketOpen() || !cur || $("view-stock").hidden || OB.tab !== "t") return;
+    fgTrades(cur);
   }, 10000);
 
   /* ---------- Boot ---------- */
