@@ -193,6 +193,9 @@ footer { font-size: 12.5px; color: var(--muted); max-width: 62ch; }
 .obt { padding: 5px 4px; font-size: 14px; border-bottom: 1px solid var(--line); }
 .obt span:first-child { color: var(--muted); }
 .obt.new { animation: obflash 1.2s; }
+.obt.big { background: rgba(196,155,255,.14); }
+.obt.big span:nth-child(3) { font-weight: 800; }
+.bigtag { display: block; font-style: normal; font-size: 10.5px; color: #c49bff; font-weight: 700; }
 @keyframes obflash { from { background: rgba(92,200,255,.18); } to { background: transparent; } }
 .limtag { position: relative; display: inline-flex; align-items: center; gap: 9px; align-self: flex-end; margin: 6px 0 4px; padding: 7px 18px 7px 11px; border-radius: 999px; font-weight: 900; font-size: 18px; letter-spacing: 2px; color: #fff; }
 .limtag i { position: relative; width: 18px; height: 18px; border-radius: 50%; flex: none; }
@@ -463,7 +466,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
         </div>
         <div class="tkinfo" id="tkInfo"></div>
         <svg id="tkSvg" viewBox="0 0 360 250" role="img" aria-label="今日分時走勢"></svg>
-        <div class="small muted" id="tkNote">富果 1 分 K，每 30 秒更新。量柱紅＝這一分鐘上漲（買盤較強）、綠＝下跌（賣盤較強）；量超過前 20 分鐘平均 3 倍標示爆量。⚡黃色＝爆量買前兆：價格在均價線上、貼近 10 分鐘高點、近 5 分鐘量放大 1.5 倍以上但還沒爆量、5 根裡至少 3 根上漲。⚡紫色＝爆量賣前兆：條件相反（均價線下、貼近 10 分鐘低點、量放大、多數下跌）。上方會統計今天前兆之後真的爆量的比例。這是參考訊號，不保證會爆量。按「放大」可以全螢幕縮放。</div>
+        <div class="small muted" id="tkNote">富果 1 分 K，每 30 秒更新。量柱紅＝這一分鐘上漲（買盤較強）、綠＝下跌（賣盤較強）；量超過前 20 分鐘平均 3 倍標示爆量。⚡黃色＝爆量買前兆：價格在均價線上、貼近 10 分鐘高點、近 5 分鐘量放大 1.5 倍以上但還沒爆量、5 根裡至少 3 根上漲。⚡紫色＝爆量賣前兆：條件相反（均價線下、貼近 10 分鐘低點、量放大、多數下跌）。鎖漲停時不會出現買前兆；鎖漲停期間一分鐘成交 100 張以上視為大單賣壓（爆量賣），並標示紫色「漲停打開前兆」，統計之後 10 分鐘內漲停有沒有被打開。上方會統計今天前兆之後真的爆量的比例。這是參考訊號，不保證會爆量。按「放大」可以全螢幕縮放。</div>
       </div>
 
       <div class="panel obook" id="obPanel" hidden>
@@ -2935,11 +2938,14 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
       var side = t.ask != null && t.price >= t.ask ? "up" : t.bid != null && t.price <= t.bid ? "down" : cls(t.price - q.y);
       var isNew = last != null && t.serial > last;
       var tm = t.time ? new Date((t.time > 1e14 ? t.time / 1000 : t.time) + 8 * 3600000).toISOString().slice(11, 19) : "";
-      return '<div class="obt' + (isNew ? " new" : "") + '"><span>' + tm + '</span><span class="' + cls(t.price - q.y) + '">' + (+t.price).toFixed(2) + '</span><span class="' + side + '">' + fmtLot(t.size) + "</span><span>" + fmtLot(t.volume) + "</span></div>";
+      var atUp = Math.abs(t.price - up) < 0.001, atDn = Math.abs(t.price - dn) < 0.001, big = t.size >= TK_BIG;
+      if (atUp && (t.ask == null || t.ask === 0 || t.ask > up)) side = "down";   // 漲停價成交、賣方沒掛單＝有人賣給排隊買單
+      var tag = big ? (atUp ? '<em class="bigtag">大單・賣壓</em>' : atDn ? '<em class="bigtag">大單・承接</em>' : '<em class="bigtag">大單</em>') : "";
+      return '<div class="obt' + (isNew ? " new" : "") + (big ? " big" : "") + '"><span>' + tm + tag + '</span><span class="' + cls(t.price - q.y) + '">' + (+t.price).toFixed(2) + '</span><span class="' + side + '">' + fmtLot(t.size) + "</span><span>" + fmtLot(t.volume) + "</span></div>";
     }).join("") : '<div class="small muted" style="padding:8px 4px">還沒有成交明細</div>';
     if (T.length && OB.page === 0) OB.lastSerial[cur] = T[0].serial;
     obPager();
-    $("obNote").textContent = OB.tab === "t" ? "成交明細：第 1 頁是最新成交，按「較舊」往前翻，可以翻到今天開盤第一筆。紅色單量＝外盤（買方主動）、綠色＝內盤（賣方主動）。停在第 1 頁時每 10 秒自動更新。" : "五檔報價：底線＝漲停或跌停價；「市價」＝不限價格、排最優先的市價單（漲停鎖住時常見）。富果即時，每 10 秒更新。";
+    $("obNote").textContent = OB.tab === "t" ? "成交明細：第 1 頁是最新成交，按「較舊」往前翻，可以翻到今天開盤第一筆。紅色單量＝外盤（買方主動）、綠色＝內盤（賣方主動）；紫底＝單筆 100 張以上大單（鎖漲停時的大單代表有人在倒貨，是賣壓）。停在第 1 頁時每 10 秒自動更新。" : "五檔報價：底線＝漲停或跌停價；「市價」＝不限價格、排最優先的市價單（漲停鎖住時常見）。富果即時，每 10 秒更新。";
   }
   obSetTab(OB.tab);
   setInterval(function () {
@@ -2965,7 +2971,9 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     }, function () { TK.busy[code] = false; });
   }
   // 計算均價、爆量、爆量買前兆
+  var TK_BIG = 100;   // 鎖漲停／跌停時，一分鐘成交 100 張以上視為大單
   function tkAnalyze(B, ref) {
+    var etf = /^00/.test(cur || ""), upL = limitPx(ref, true, etf), dnL = limitPx(ref, false, etf);
     var cv = 0, cpv = 0;
     B.forEach(function (b) { cv += b.v; cpv += b.v * b.c; b.a2 = cv ? cpv / cv : b.c; if (b.a == null) b.a = b.a2; });
     var tot = B.reduce(function (s, b) { return s + b.v; }, 0), dayAvg = tot / Math.max(1, B.length);
@@ -2974,12 +2982,22 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
       var prevC = i ? B[i - 1].c : ref;
       b.dir = b.c > prevC ? 1 : b.c < prevC ? -1 : (b.c >= b.o ? 1 : -1);
       b.spike = i >= 3 && b.v > av * 3 && b.v > dayAvg * 2;
+      // 鎖漲停：上一分鐘已經在漲停價，這一分鐘整根都在漲停價 → 成交都是有人把股票賣給排隊的買單＝賣壓
+      b.lockUp = i > 0 && Math.abs(prevC - upL) < 0.001 && Math.abs(b.l - upL) < 0.001;
+      b.lockDn = i > 0 && Math.abs(prevC - dnL) < 0.001 && Math.abs(b.h - dnL) < 0.001;
+      if (b.lockUp) { b.dir = -1; b.spike = b.v >= TK_BIG; b.big = b.v >= TK_BIG; }
+      else if (b.lockDn) { b.dir = 1; b.spike = b.v >= TK_BIG; b.big = b.v >= TK_BIG; }
     });
     // 前兆（買）：價在均價上、貼近 10 分鐘高點、近 5 分鐘量逐步放大（1.5 倍以上但還沒爆量）、5 根裡至少 3 根上漲
     // 前兆（賣）：反過來——價在均價下、貼近 10 分鐘低點、量逐步放大、5 根裡至少 3 根下跌
     var lastPre = { 1: -99, "-1": -99 };
     B.forEach(function (b, i) {
       b.pre = 0;
+      if (b.lockUp || b.lockDn) {
+        // 鎖漲停時出現大單：股票可能開始被倒出來，打開漲停的前兆（爆量賣前兆）；鎖跌停反之
+        if (b.big && i - lastPre[b.lockUp ? "-1" : 1] >= 10) { b.pre = b.lockUp ? -1 : 1; b.lockPre = true; lastPre[b.pre] = i; }
+        return;
+      }
       if (i < 25) return;
       var w5 = B.slice(i - 4, i + 1), w20 = B.slice(i - 24, i - 4);
       var v5 = w5.reduce(function (s, x) { return s + x.v; }, 0) / 5, v20 = w20.reduce(function (s, x) { return s + x.v; }, 0) / 20;
@@ -2993,7 +3011,9 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     var st = { dayAvg: dayAvg, 1: { n: 0, hit: 0 }, "-1": { n: 0, hit: 0 } };
     B.forEach(function (b, i) {
       if (!b.pre) return;
-      var fut = B.slice(i + 1, i + 11), ok = fut.some(function (x) { return x.spike && x.dir === b.pre; });
+      var fut = B.slice(i + 1, i + 11), ok = b.lockPre
+        ? fut.some(function (x) { return b.pre < 0 ? x.l < upL - 0.001 : x.h > dnL + 0.001; })
+        : fut.some(function (x) { return x.spike && x.dir === b.pre && !x.lockUp && !x.lockDn; });
       if (fut.length < 10 && !ok) { b.wait = true; return; }
       st[b.pre].n++; b.hit = ok; if (ok) st[b.pre].hit++;
     });
@@ -3072,13 +3092,13 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     var sp = B.filter(function (b, i) { return b.spike && !(i && B[i - 1].spike && B[i - 1].dir === b.dir); }), nb = sp.filter(function (b) { return b.dir > 0; }).length;
     var lastB = B.filter(function (b) { return b.pre > 0; }).slice(-1)[0], lastS = B.filter(function (b) { return b.pre < 0; }).slice(-1)[0];
     var h = "<span>" + show.t.slice(11, 16) + "</span><span>價 <b class=\"" + cls(show.c - ref) + "\">" + show.c.toFixed(2) + "</b></span><span>均 <b>" + show.a.toFixed(2) + "</b></span><span>量 <b>" + fmtLot(show.v) + "</b> 張</span>" +
-      (show.spike ? '<span class="' + (show.dir > 0 ? "up" : "down") + '">● ' + (show.dir > 0 ? "爆量買盤" : "爆量賣盤") + "</span>" : "") +
-      (show.pre ? '<span style="color:' + (show.pre > 0 ? "#ffd23f" : "#c49bff") + '">⚡ ' + (show.pre > 0 ? "爆量買前兆" : "爆量賣前兆") + (show.hit ? "（之後真的爆量）" : show.wait ? "（觀察中）" : "（之後沒爆量）") + "</span>" : "");
+      (show.spike ? '<span class="' + (show.dir > 0 ? "up" : "down") + '">● ' + (show.lockUp ? "鎖漲停大單（賣壓）" : show.lockDn ? "鎖跌停大單（承接）" : show.dir > 0 ? "爆量買盤" : "爆量賣盤") + "</span>" : "") +
+      (show.pre ? '<span style="color:' + (show.pre > 0 ? "#ffd23f" : "#c49bff") + '">⚡ ' + (show.lockPre ? (show.pre < 0 ? "漲停打開前兆" : "跌停打開前兆") : show.pre > 0 ? "爆量買前兆" : "爆量賣前兆") + (show.hit ? (show.lockPre ? "（之後真的打開）" : "（之後真的爆量）") : show.wait ? "（觀察中）" : (show.lockPre ? "（之後仍鎖住）" : "（之後沒爆量）")) + "</span>" : "");
     h += '<span>今日爆量波數：<b class="up">買 ' + nb + '</b>／<b class="down">賣 ' + (sp.length - nb) + "</b></span>";
     function rate(k, nm, col) { var x = st[k]; return '<span style="color:' + col + '">⚡ ' + nm + "前兆 " + x.n + " 次" + (x.n ? "，10 分鐘內真的爆量 " + x.hit + " 次（" + Math.round(x.hit / x.n * 100) + "%）" : "") + "</span>"; }
     h += rate(1, "買", "#ffd23f") + rate(-1, "賣", "#c49bff");
-    if (lastB && lastB.wait) h += '<span class="tkalert">⚡ ' + lastB.t.slice(11, 16) + " 出現爆量買前兆，觀察中</span>";
-    if (lastS && lastS.wait) h += '<span class="tkalert sell">⚡ ' + lastS.t.slice(11, 16) + " 出現爆量賣前兆，觀察中</span>";
+    if (lastB && lastB.wait) h += '<span class="tkalert">⚡ ' + lastB.t.slice(11, 16) + (lastB.lockPre ? " 鎖跌停出現 " + fmtLot(lastB.v) + " 張大單承接，留意打開" : " 出現爆量買前兆，觀察中") + "</span>";
+    if (lastS && lastS.wait) h += '<span class="tkalert sell">⚡ ' + lastS.t.slice(11, 16) + (lastS.lockPre ? " 鎖漲停出現 " + fmtLot(lastS.v) + " 張大單，小心打開" : " 出現爆量賣前兆，觀察中") + "</span>";
     return h;
   }
   function renderTick() {
