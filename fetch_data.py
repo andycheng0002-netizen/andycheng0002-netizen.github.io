@@ -1605,14 +1605,15 @@ def fetch_us_index(key):
     ysym, ssym, fsym, name = US_IDX[key]
     out, src = {}, []
     for host in ("query1", "query2"):
-        url = f"https://{host}.finance.yahoo.com/v8/finance/chart/{ysym}?interval=1mo&range=max&includePrePost=false"
+        # 用日線取每月最後一個交易日的收盤（月線偶爾會缺月份或給到月中）
+        url = f"https://{host}.finance.yahoo.com/v8/finance/chart/{ysym}?interval=1d&period1=852076800&period2={int(time.time())}&includePrePost=false"
         j = get_json(url, tries=3)
         try:
             r = j["chart"]["result"][0]
             for t, c in zip(r["timestamp"], r["indicators"]["quote"][0]["close"]):
                 if c:
-                    d = dt.datetime.fromtimestamp(t + 12 * 3600, dt.timezone.utc)
-                    out[f"{d.year:04d}-{d.month:02d}"] = round(c, 2)
+                    d = dt.datetime.fromtimestamp(t, dt.timezone(dt.timedelta(hours=-5)))
+                    out[f"{d.year:04d}-{d.month:02d}"] = round(c, 2)   # 時間由舊到新，最後留下的就是月底
         except Exception:
             out = {}
         if len(out) > 200:
@@ -1663,6 +1664,10 @@ def update_us_margin(closes):
     today = dt.datetime.now(TPE).strftime("%Y-%m-%d")
     now = dt.datetime.now(TPE)
     have = {k: len(old.get(k) or []) for k in US_IDX}
+    fresh_idx = old.get("idxv") != 2   # 指數改用日線取月底收盤：抓到新資料就不混舊資料
+    if fresh_idx:
+        old["checked"] = old["tried"] = None
+        have = {k: 0 for k in US_IDX}
     if old.get("checked") == today and old.get("m") and all(v > 200 for v in have.values()):
         print("美股融資：今天已更新過", flush=True)
         return
@@ -1685,6 +1690,8 @@ def update_us_margin(closes):
     for key in US_IDX:
         got_ = fetch_us_index(key)
         prev = {r[0]: r[1] for r in old.get(key, [])}
+        if fresh_idx and len(got_) > 200:
+            prev = {}
         prev.update(got_)
         us[key] = prev
         time.sleep(PAUSE)
@@ -1744,7 +1751,7 @@ def update_us_margin(closes):
     last24 = ms[-25:]
     surge = round(m[ms[-1]] / min(m[k] for k in last24) - 1, 4)
     out = {"checked": today if complete else None, "tried": None if complete else now.isoformat(timespec="seconds"),
-           "updated": now.strftime("%Y-%m-%d %H:%M"), "m": [[k, m[k]] for k in ms],
+           "updated": now.strftime("%Y-%m-%d %H:%M"), "idxv": 2, "m": [[k, m[k]] for k in ms],
            "spx": [[k, spx[k]] for k in sorted(spx) if k >= "1997-01"],
            "dji": [[k, v] for k, v in sorted(us["dji"].items()) if k >= "1997-01"],
            "sox": [[k, v] for k, v in sorted(us["sox"].items()) if k >= "1997-01"],
