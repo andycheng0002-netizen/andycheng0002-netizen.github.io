@@ -309,6 +309,11 @@ footer { font-size: 12.5px; color: var(--muted); max-width: 62ch; }
 .usep .hd { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .usep .nm { font-weight: 700; font-size: 15.5px; }
 .usep .pd { font-family: var(--font-num); font-size: 12px; color: var(--muted); white-space: nowrap; }
+.usep .kv4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.usep .kv4 div { display: flex; flex-direction: column; min-width: 0; }
+.usep .kv4 span { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.usep .kv4 b { font-family: var(--font-num); font-weight: 500; font-size: 16px; }
+.seg.mini.usix { grid-template-columns: repeat(4, auto); }
 .usep .kv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .usep .kv div { display: flex; flex-direction: column; min-width: 0; }
 .usep .kv span { font-size: 11.5px; color: var(--muted); }
@@ -642,9 +647,11 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
       <div class="panel">
         <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
           <div class="label">融資高點後，大盤怎麼走</div>
-          <div class="seg mini" role="tablist" aria-label="比較指數">
-            <button role="tab" id="usIxS" aria-selected="true">S&amp;P 500</button>
-            <button role="tab" id="usIxT" aria-selected="false">台股加權</button>
+          <div class="seg mini usix" role="tablist" aria-label="比較指數">
+            <button role="tab" data-ix="spx" aria-selected="true">標普</button>
+            <button role="tab" data-ix="dji" aria-selected="false">道瓊</button>
+            <button role="tab" data-ix="sox" aria-selected="false">費半</button>
+            <button role="tab" data-ix="tw" aria-selected="false">台股</button>
           </div>
         </div>
         <svg class="chart" id="usOv" viewBox="0 0 420 290" role="img" aria-label="融資餘額高點後指數走勢比較"></svg>
@@ -660,7 +667,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
         <svg class="chart" id="usLong" viewBox="0 0 420 230" role="img" aria-label="融資餘額與 S&P 500 長期走勢"></svg>
         <div class="small muted">兩條線都用對數刻度、以 1997 年 1 月為 100。色塊是 4 次融資暴增的期間。</div>
       </div>
-      <div class="panel small muted" id="usNote">融資餘額：FINRA 每月公布客戶融資借款（Debit Balances in Customers' Securities Margin Accounts），大約晚 3 週才公布上個月的數字。S&amp;P 500：Yahoo Finance 月收盤。暴增期依 The Motley Fool 分析師 Sean Williams 整理的 4 次「短期增加 65% 以上」，漲跌幅用實際資料重新計算。過去 3 次暴增後都出現空頭，但次數很少，不代表這次一定重演，也無法用來抓準時間點。</div>
+      <div class="panel small muted" id="usNote">融資餘額：FINRA 每月公布客戶融資借款（Debit Balances in Customers' Securities Margin Accounts），大約晚 3 週才公布上個月的數字。美股指數（標普 500、道瓊、費城半導體）：Yahoo Finance 月收盤，抓不到時改用 Stooq、FRED。暴增期依 The Motley Fool 分析師 Sean Williams 整理的 4 次「短期增加 65% 以上」，漲跌幅用實際資料重新計算。過去 3 次暴增後都出現空頭，但次數很少，不代表這次一定重演，也無法用來抓準時間點。</div>
     </div>
 
     <div id="paneEvents" class="view" hidden>
@@ -1919,11 +1926,13 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
   $("mtCrash").addEventListener("click", function () { setMarketPane("crash"); });
   $("mtEvents").addEventListener("click", function () { setMarketPane("events"); });
   $("mtUS").addEventListener("click", function () { setMarketPane("us"); });
-  $("usIxS").addEventListener("click", function () { US.ix = "spx"; LS.set("beat0050.usix", "spx"); renderUS(); });
-  $("usIxT").addEventListener("click", function () { US.ix = "tw"; LS.set("beat0050.usix", "tw"); renderUS(); });
+  document.querySelectorAll(".usix button").forEach(function (b) {
+    b.addEventListener("click", function () { US.ix = b.getAttribute("data-ix"); LS.set("beat0050.usix", US.ix); renderUS(); });
+  });
 
   /* ---------- 美股融資 ---------- */
-  var US = { d: null, ix: LS.get("beat0050.usix") === "tw" ? "tw" : "spx" };
+  var US = { d: null, ix: ["spx", "dji", "sox", "tw"].indexOf(LS.get("beat0050.usix")) >= 0 ? LS.get("beat0050.usix") : "spx" };
+  var US_IX = { spx: "標普 500", dji: "道瓊", sox: "費半", tw: "台股" };
   var US_COL = ["var(--gold)", "var(--crit)", "#a78bfa", "var(--accent)"];
   function usMoney(v) { return v >= 1e6 ? [(v / 1e6).toFixed(3), "兆美元"] : [Math.round(v / 100).toLocaleString(), "億美元"]; }
   function ymTxt(ym) { return ym ? ym.slice(0, 4) + "/" + ym.slice(5) : "—"; }
@@ -1934,8 +1943,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
   }
   function renderUS() {
     var j = US.d || {};
-    $("usIxS").setAttribute("aria-selected", US.ix === "spx");
-    $("usIxT").setAttribute("aria-selected", US.ix === "tw");
+    document.querySelectorAll(".usix button").forEach(function (b) { b.setAttribute("aria-selected", b.getAttribute("data-ix") === US.ix); });
     if (!j.m || !j.m.length) {
       $("usAsOf").textContent = "美股融資餘額";
       $("usSub").textContent = j.m ? "" : "還沒有資料。GitHub 下一次更新完成後就會出現。";
@@ -1952,7 +1960,9 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
       $("usGauge").innerHTML = "本波從 " + ymTxt(cur.start) + " 起 <b>" + cur.months + " 個月 " + pct(cur.rise, 0, true) + "</b>";
       var hit = cur.rise >= 0.65;
       $("usAlert").hidden = !hit;
-      $("usAlert").textContent = "1998 年以來第 4 次短期暴增超過 65%。前 3 次之後 S&P 500 最深分別跌了 " + eps.filter(function (e) { return !e.cur; }).map(function (e) { return pct(-Math.abs(e.spx.dd || 0), 0); }).join("、") + "。";
+      var past = eps.filter(function (e) { return !e.cur; });
+      function f(e, k) { return e[k] && e[k].dd != null ? pct(e[k].dd, 0) : "—"; }
+      $("usAlert").textContent = "1998 年以來第 4 次短期暴增超過 65%。前 3 次之後最深跌幅（標普／道瓊／費半／台股）：" + past.map(function (e) { return e.name + " " + ["spx", "dji", "sox", "tw"].map(function (k) { return f(e, k); }).join("／"); }).join("；") + "。";
     }
     renderUSOverlay(eps);
     renderUSEps(eps);
@@ -1997,14 +2007,19 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
   }
   function renderUSEps(eps) {
     $("usEps").innerHTML = eps.slice().reverse().map(function (e) {
-      var i = eps.indexOf(e), col = US_COL[Math.min(i, 3)], hi = usMoney(e.high), s = e.spx || {}, t = e.tw || {};
-      var sm = s.hi && s.lo ? mDiff(s.hi, s.lo) : null;
+      var i = eps.indexOf(e), col = US_COL[Math.min(i, 3)], hi = usMoney(e.high);
+      function dd(k) { var x = e[k] || {}; return x.dd == null ? "—" : pct(x.dd, 0); }
+      function one(k) {
+        var x = e[k] || {}, mm = x.hi && x.lo ? mDiff(x.hi, x.lo) : null;
+        if (x.dd == null) return US_IX[k] + " —";
+        return US_IX[k] + " " + pct(x.dd, 1) + (e.cur ? "" : "（" + ymTxt(x.hi) + "→" + ymTxt(x.lo) + (mm != null ? "，" + mm + " 個月" : "") + "）");
+      }
       var ft = e.cur
-        ? "還在進行中：融資高點後第 " + (e.since || 0) + " 個月，S&P 500 到目前最深 " + pct(s.dd || 0, 1) + "、台股 " + (t.dd == null ? "—" : pct(t.dd, 1)) + "（月收盤）。"
-        : "S&P 500 從 " + ymTxt(s.hi) + " 跌到 " + ymTxt(s.lo) + (sm != null ? "，跌了 " + sm + " 個月" : "") + "；台股同期最深 " + (t.dd == null ? "—" : pct(t.dd, 0)) + "。";
+        ? "還在進行中：融資高點後第 " + (e.since || 0) + " 個月，到目前最深：" + ["spx", "dji", "sox", "tw"].map(one).join("、") + "（月收盤）。"
+        : "之後最深：" + ["spx", "dji", "sox", "tw"].map(one).join("；") + "。";
       return '<div class="usep' + (e.cur ? " cur" : "") + '" style="--c:' + col + '"><div class="hd"><span class="nm">' + esc(e.name) + '</span><span class="pd">' + ymTxt(e.start) + " → " + ymTxt(e.peak) + "</span></div>" +
         '<div class="kv"><div><span>融資增加</span><b class="up">' + pct(e.rise, 0, true) + '</b></div><div><span>用了</span><b>' + e.months + ' 個月</b></div><div><span>高點</span><b>' + hi[0] + '<small style="font-size:11px;color:var(--muted)"> ' + hi[1].replace("美元", "") + "</small></b></div></div>" +
-        '<div class="kv"><div><span>' + (e.cur ? "S&P 目前最深" : "S&P 500 之後") + '</span><b class="down">' + (s.dd == null ? "—" : pct(s.dd, 0)) + '</b></div><div><span>' + (e.cur ? "台股目前最深" : "台股之後") + '</span><b class="down">' + (t.dd == null ? "—" : pct(t.dd, 0)) + "</b></div><div></div></div>" +
+        '<div class="kv4">' + ["spx", "dji", "sox", "tw"].map(function (k) { return '<div><span>' + US_IX[k] + (e.cur ? " 目前" : " 之後") + '</span><b class="down">' + dd(k) + "</b></div>"; }).join("") + "</div>" +
         '<div class="ft">' + ft + "</div></div>";
     }).join("");
   }
