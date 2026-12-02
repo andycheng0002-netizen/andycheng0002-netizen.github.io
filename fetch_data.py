@@ -1662,9 +1662,13 @@ def update_us_margin(closes):
             old = json.load(fh)
     today = dt.datetime.now(TPE).strftime("%Y-%m-%d")
     now = dt.datetime.now(TPE)
-    if old.get("checked") == today and old.get("m"):
+    have = {k: len(old.get(k) or []) for k in US_IDX}
+    if old.get("checked") == today and old.get("m") and all(v > 200 for v in have.values()):
         print("美股融資：今天已更新過", flush=True)
         return
+    if old.get("checked") == today:
+        print(f"美股融資：今天抓過但指數不齊（{have}），重抓", flush=True)
+        old["tried"] = None
     if old.get("tried") and (now - dt.datetime.fromisoformat(old["tried"])).total_seconds() < 80 * 60:
         print("美股融資：上次指數沒抓齊，80 分鐘後再試", flush=True)
         return
