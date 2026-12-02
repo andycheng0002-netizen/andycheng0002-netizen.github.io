@@ -1466,9 +1466,12 @@ def build_burst(stocks, dates):
 
 # ================= 美股融資餘額（FINRA）vs 大盤 =================
 FINRA_XLSX = "https://www.finra.org/sites/default/files/2021-03/margin-statistics.xlsx"
-SPX_URLS = ["https://query1.finance.yahoo.com/v8/finance/chart/%5EGSPC?interval=1mo&range=max",
-            "https://query2.finance.yahoo.com/v8/finance/chart/%5EGSPC?interval=1mo&range=max"]
-SPX_STOOQ = "https://stooq.com/q/d/l/?s=%5Espx&i=m"
+# 美股指數：Yahoo（主要）→ Stooq → FRED（只有近 10 年）→ 舊資料
+US_IDX = {  # key: (Yahoo 代號, Stooq 代號, FRED 代號, 名稱)
+    "spx": ("%5EGSPC", "%5Espx", "SP500", "S&P 500"),
+    "dji": ("%5EDJI", "%5Edji", "DJIA", "道瓊"),
+    "sox": ("%5ESOX", "%5Esox", None, "費半"),
+}
 FINRA_SEED_START = "1997-01"
 FINRA_SEED = (  # FINRA 融資餘額（百萬美元），1997-01 起每月一筆，到 2026-10
     "103337,103886,104835,102842,111097,118843,121090,124404,131962,134491,132741,131560,132912,141328,14"
@@ -1598,28 +1601,56 @@ def parse_finra_xlsx(data):
     return out
 
 
-def fetch_spx():
-    for url in SPX_URLS:
-        j = get_json(url, tries=2)
+def fetch_us_index(key):
+    ysym, ssym, fsym, name = US_IDX[key]
+    out, src = {}, []
+    for host in ("query1", "query2"):
+        url = f"https://{host}.finance.yahoo.com/v8/finance/chart/{ysym}?interval=1mo&range=max&includePrePost=false"
+        j = get_json(url, tries=3)
         try:
             r = j["chart"]["result"][0]
-            ts, cl = r["timestamp"], r["indicators"]["quote"][0]["close"]
-            out = {}
-            for t, c in zip(ts, cl):
+            for t, c in zip(r["timestamp"], r["indicators"]["quote"][0]["close"]):
                 if c:
-                    d = dt.datetime.fromtimestamp(t, dt.timezone.utc)
+                    d = dt.datetime.fromtimestamp(t + 12 * 3600, dt.timezone.utc)
                     out[f"{d.year:04d}-{d.month:02d}"] = round(c, 2)
-            if len(out) > 300:
-                return out
         except Exception:
-            pass
-    raw = get_bytes(SPX_STOOQ)
-    out = {}
-    if raw:
-        for line in raw.decode("utf-8", "ignore").splitlines()[1:]:
-            p_ = line.split(",")
-            if len(p_) >= 5 and re.match(r"^\d{4}-\d{2}", p_[0]) and num(p_[4]):
-                out[p_[0][:7]] = num(p_[4])
+            out = {}
+        if len(out) > 200:
+            src.append("Yahoo")
+            break
+        time.sleep(PAUSE)
+    if len(out) < 200:
+        raw = get_bytes(f"https://stooq.com/q/d/l/?s={ssym}&i=m", tries=2)
+        if raw:
+            for line in raw.decode("utf-8", "ignore").splitlines()[1:]:
+                p_ = line.split(",")
+                if len(p_) >= 5 and re.match(r"^\d{4}-\d{2}", p_[0]) and num(p_[4]):
+                    out[p_[0][:7]] = num(p_[4])
+            if len(out) > 200:
+                src.append("Stooq")
+    if fsym:   # FRED 只有近 10 年，補最近的月份
+        raw = get_bytes(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={fsym}", tries=2)
+        if raw:
+            fr = {}
+            for line in raw.decode("utf-8", "ignore").splitlines()[1:]:
+                p_ = line.split(",")
+                if len(p_) == 2 and re.match(r"^\d{4}-\d{2}-\d{2}$", p_[0]) and num(p_[1]):
+                    fr[p_[0][:7]] = num(p_[1])   # 同一個月取最後一天＝月收盤
+            for k, v in fr.items():
+                out.setdefault(k, v)
+            if fr:
+                src.append("FRED")
+    if key == "spx" and len([k for k in out if k < "2015-01"]) < 100:   # 早年缺：用 GitHub 上的公開資料集（月平均價）補
+        raw = get_bytes("https://raw.githubusercontent.com/datasets/s-and-p-500/main/data/data.csv", tries=2)
+        if raw:
+            n0 = len(out)
+            for line in raw.decode("utf-8", "ignore").splitlines()[1:]:
+                p_ = line.split(",")
+                if len(p_) >= 2 and re.match(r"^\d{4}-\d{2}", p_[0]) and num(p_[1]) and p_[0][:7] >= "1996-01":
+                    out.setdefault(p_[0][:7], num(p_[1]))
+            if len(out) > n0:
+                src.append("datasets/s-and-p-500")
+    print(f"  {name}：{len(out)} 個月（{'、'.join(src) or '都抓不到'}）", flush=True)
     return out
 
 
@@ -1630,8 +1661,12 @@ def update_us_margin(closes):
         with open(path, encoding="utf-8") as fh:
             old = json.load(fh)
     today = dt.datetime.now(TPE).strftime("%Y-%m-%d")
+    now = dt.datetime.now(TPE)
     if old.get("checked") == today and old.get("m"):
         print("美股融資：今天已更新過", flush=True)
+        return
+    if old.get("tried") and (now - dt.datetime.fromisoformat(old["tried"])).total_seconds() < 80 * 60:
+        print("美股融資：上次指數沒抓齊，80 分鐘後再試", flush=True)
         return
     m = finra_seed()
     m.update({r[0]: r[1] for r in old.get("m", [])})
@@ -1642,7 +1677,15 @@ def update_us_margin(closes):
     got = fetch_finra()
     m.update(got)
     print(f"美股融資：FINRA 網站{'有抓到 ' + max(got) if got else '擋住了，用內建／上傳的資料'}", flush=True)
-    spx = fetch_spx() or {r[0]: r[1] for r in old.get("spx", [])}
+    us = {}
+    for key in US_IDX:
+        got_ = fetch_us_index(key)
+        prev = {r[0]: r[1] for r in old.get(key, [])}
+        prev.update(got_)
+        us[key] = prev
+        time.sleep(PAUSE)
+    spx = us["spx"]
+    complete = all(len(v) > 200 for v in us.values())
     tw = {}
     for d in sorted(closes or {}):
         tw[d[:7]] = closes[d]
@@ -1679,7 +1722,7 @@ def update_us_margin(closes):
         cur = last is None
         e = {"name": name, "start": tr, "peak": pk, "low": m[tr], "high": m[pk], "rise": round(m[pk] / m[tr] - 1, 4),
              "months": idx[pk] - idx[tr], "cur": cur}
-        for key, ser in (("spx", spx), ("tw", tw)):
+        for key, ser in (("spx", us["spx"]), ("dji", us["dji"]), ("sox", us["sox"]), ("tw", tw)):
             dd_, hk, lk = max_dd(ser, pk)
             e[key] = {"dd": dd_, "hi": hk, "lo": lk}
             path_ = []
@@ -1696,12 +1739,15 @@ def update_us_margin(closes):
     # 最近 24 個月內，從低點到現在的最大漲幅（判斷是否「暴增」）
     last24 = ms[-25:]
     surge = round(m[ms[-1]] / min(m[k] for k in last24) - 1, 4)
-    out = {"checked": today, "updated": dt.datetime.now(TPE).strftime("%Y-%m-%d %H:%M"),
-           "m": [[k, m[k]] for k in ms], "spx": [[k, spx[k]] for k in sorted(spx) if k >= "1997-01"],
+    out = {"checked": today if complete else None, "tried": None if complete else now.isoformat(timespec="seconds"),
+           "updated": now.strftime("%Y-%m-%d %H:%M"), "m": [[k, m[k]] for k in ms],
+           "spx": [[k, spx[k]] for k in sorted(spx) if k >= "1997-01"],
+           "dji": [[k, v] for k, v in sorted(us["dji"].items()) if k >= "1997-01"],
+           "sox": [[k, v] for k, v in sorted(us["sox"].items()) if k >= "1997-01"],
            "tw": [[k, tw[k]] for k in sorted(tw)], "ep": eps, "surge": surge}
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(out, fh, ensure_ascii=False, separators=(",", ":"))
-    print(f"美股融資：{len(ms)} 個月（最新 {ms[-1]} {m[ms[-1]]:,.0f} 百萬美元），S&P 500 {len(spx)} 個月", flush=True)
+    print(f"美股融資：{len(ms)} 個月（最新 {ms[-1]} {m[ms[-1]]:,.0f} 百萬美元），S&P {len(us['spx'])}／道瓊 {len(us['dji'])}／費半 {len(us['sox'])} 個月" + ("" if complete else "，沒抓齊，稍後重試"), flush=True)
 
 
 def main():
