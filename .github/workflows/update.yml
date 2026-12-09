@@ -85,9 +85,17 @@ jobs:
             sleep 10
           done
           exit 1
+      - name: 準備網站檔案
+        run: |
+          # 只放 app 用得到的檔案，原始資料不上傳，部署比較快也比較穩
+          rm -rf _site
+          rsync -a --exclude '.git' --exclude '.github' --exclude '_site' \
+            --exclude 'data/raw' --exclude 'data/monthly_raw.json' --exclude 'data/pe_raw.json' \
+            --exclude 'fetch_data.py' ./ _site/
+          du -sh _site
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
-          path: .
+          path: _site
       - id: deploy
         uses: actions/deploy-pages@v4
