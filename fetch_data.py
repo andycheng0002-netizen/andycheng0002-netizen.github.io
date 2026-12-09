@@ -1134,6 +1134,10 @@ def rebuild():
         build_burst(stocks, [f[:10] for f in files])
     except Exception as e:  # 策略出錯不影響其他資料
         print(f"噴發策略略過：{e}", flush=True)
+    try:
+        pe_for_stocks(stocks)
+    except Exception as e:
+        print(f"個股本益比略過：{e}", flush=True)
     os.makedirs(STK, exist_ok=True)
     for fn in os.listdir(STK):
         if fn[:-5] not in stocks:
@@ -1761,6 +1765,225 @@ def update_us_margin(closes):
     print(f"美股融資：{len(ms)} 個月（最新 {ms[-1]} {m[ms[-1]]:,.0f} 百萬美元），S&P {len(us['spx'])}／道瓊 {len(us['dji'])}／費半 {len(us['sox'])} 個月" + ("" if complete else "，沒抓齊，稍後重試"), flush=True)
 
 
+# ================= 本益比（大盤、櫃買、個股）＋ 便宜／合理／昂貴價 =================
+PE_START = "2016-01"
+PE_TWSE_URL = "https://www.twse.com.tw/rwd/zh/afterTrading/BWIBBU_d?date={d}&selectType=ALL&response=json"
+PE_TPEX_URLS = [
+    TPEX + "/www/zh-tw/afterTrading/peQryDate?date={w}&id=&response=json",
+    TPEX + "/web/stock/aftertrading/peratio_analysis/pera_result.php?l=zh-tw&d={r}&c=&o=json",
+]
+PE_TPEX_LEGACY = ["股票代號", "名稱", "本益比", "每股股利", "股利年度", "殖利率(%)", "股價淨值比"]
+OTC_SHARES_URL = "https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap03_O"
+PE_LOW, PE_MID, PE_HIGH = 0.2, 0.5, 0.8     # 便宜／合理／昂貴：歷史本益比的第 20／50／80 百分位
+
+
+def parse_pe_twse(j):
+    """證交所個股本益比 → {代號: [收盤或 None, 本益比]}（虧損公司本益比是空的，略過）"""
+    out = {}
+    for f, data in tables(j):
+        f = [clean(x) for x in f]
+        ic, ipe, ip = fidx(f, "代號"), fidx(f, "本益比"), fidx(f, "收盤")
+        if ic < 0 or ipe < 0:
+            continue
+        for row in data:
+            if len(row) <= max(ic, ipe):
+                continue
+            code, pe = clean(row[ic]), num(clean(row[ipe]))
+            if CODE_RE.match(code) and pe and pe > 0:
+                out[code] = [num(clean(row[ip])) if 0 <= ip < len(row) else None, pe]
+        if out:
+            break
+    return out
+
+
+def parse_pe_tpex(rows):
+    out = {}
+    for f, data in rows:
+        ic, ipe = fidx(f, "代號"), fidx(f, "本益比")
+        if ic < 0 or ipe < 0:
+            continue
+        for row in data:
+            if len(row) <= max(ic, ipe):
+                continue
+            code, pe = clean(row[ic]), num(clean(row[ipe]))
+            if CODE_RE.match(code) and pe and pe > 0:
+                out[code] = [None, pe]
+        if out:
+            break
+    return out
+
+
+def fetch_pe_day(day):
+    """抓某一天上市＋上櫃的本益比和收盤價；不是交易日回傳 None。"""
+    j = get_json(PE_TWSE_URL.format(d=day.strftime("%Y%m%d")))
+    time.sleep(PAUSE)
+    if not j or j.get("stat") not in (None, "OK"):
+        return None
+    t = parse_pe_twse(j)
+    if not t:
+        return None
+    if any(v[0] is None for v in t.values()):   # 舊年份沒有收盤價欄位：另外抓收盤
+        pj = get_json(PRICE_URL.format(d=day.strftime("%Y%m%d")))
+        time.sleep(PAUSE)
+        px = parse_prices(pj) if pj else {}
+        for c, v in t.items():
+            if v[0] is None and c in px:
+                v[0] = px[c][0]
+    o = {}
+    if otc_ok():
+        o = get_tpex("pe", PE_TPEX_URLS, PE_TPEX_LEGACY, parse_pe_tpex, w=day.strftime("%Y/%m/%d"), r=roc(day)) or {}
+        if o:
+            q = get_tpex("quote", TPEX_QUOTE_URLS, QUOTE_LEGACY, parse_tpex_quotes, w=day.strftime("%Y/%m/%d"), r=roc(day)) or {}
+            for c, v in o.items():
+                if c in q:
+                    v[0] = q[c][0]
+    t = {c: [v[0], v[1]] for c, v in t.items() if v[0]}
+    o = {c: [v[0], v[1]] for c, v in o.items() if v[0]}
+    return {"d": day.isoformat(), "t": t, "o": o}
+
+
+def otc_shares():
+    path = os.path.join(DATA, "shares_otc.json")
+    old = {}
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as fh:
+            old = json.load(fh)
+        if old.get("date", "") >= (dt.datetime.now(TPE).date() - dt.timedelta(days=7)).isoformat() and old.get("shares"):
+            return old["shares"]
+    j = get_json(OTC_SHARES_URL)
+    shares = {}
+    if isinstance(j, list):
+        for row in j:
+            code = clean(str(row.get("SecuritiesCompanyCode") or row.get("公司代號") or ""))
+            key = next((k for k in row if "已發行普通股數" in k or "IssueShares" in k), None)
+            n = num(str(row.get(key, ""))) if key else None
+            if not n:   # 沒有股數欄位就用實收資本額 ÷ 10
+                kc = next((k for k in row if "實收資本額" in k or "Paidin" in k or "PaidIn" in k), None)
+                cap = num(str(row.get(kc, ""))) if kc else None
+                n = cap / 10 if cap else None
+            if code and n:
+                shares[code] = n
+    if not shares:
+        return old.get("shares", {})
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump({"date": dt.datetime.now(TPE).date().isoformat(), "shares": shares}, fh, separators=(",", ":"))
+    print(f"上櫃已發行股數：{len(shares)} 家", flush=True)
+    return shares
+
+
+def market_pe(snap, shares):
+    """整體本益比＝總市值 ÷ 總獲利（只算有獲利的普通股，和證交所做法相同）；沒有股數就用中位數。"""
+    cap = earn = 0.0
+    pes = []
+    for c, (px, pe) in snap.items():
+        if not STOCK_RE.match(c) or not px or not pe or pe <= 0 or pe > 500:
+            continue
+        pes.append(pe)
+        sh = shares.get(c)
+        if sh:
+            cap += sh * px
+            earn += sh * px / pe
+    if earn > 0 and cap > 0:
+        return round(cap / earn, 2)
+    if pes:
+        pes.sort()
+        return round(pes[len(pes) // 2], 2)
+    return None
+
+
+def pct_of(xs, q):
+    xs = sorted(x for x in xs if x)
+    if not xs:
+        return None
+    k = (len(xs) - 1) * q
+    lo, hi = int(k), min(int(k) + 1, len(xs) - 1)
+    return round(xs[lo] + (xs[hi] - xs[lo]) * (k - lo), 2)
+
+
+def update_pe(closes, today):
+    path = os.path.join(DATA, "pe_raw.json")
+    raw = {}
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as fh:
+            raw = json.load(fh)
+    ends = {}
+    for d in closes:
+        if d[:7] >= PE_START:
+            ends[d[:7]] = max(ends.get(d[:7], d), d)
+    this_m = today.strftime("%Y-%m")
+    todo = [ym for ym in sorted(ends) if ym < this_m and (ym not in raw or raw[ym].get("d") != ends[ym] or (otc_ok() and not raw[ym].get("o")))]
+    print(f"本益比：要補 {len(todo)} 個月", flush=True)
+    for n_, ym in enumerate(todo):
+        snap = fetch_pe_day(dt.date.fromisoformat(ends[ym]))
+        if snap:
+            raw[ym] = snap
+        if n_ % 12 == 11:   # 中途存檔，避免逾時白抓
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(raw, fh, ensure_ascii=False, separators=(",", ":"))
+    last = max(closes) if closes else None
+    if last and (raw.get("cur", {}).get("d") != last):
+        snap = fetch_pe_day(dt.date.fromisoformat(last))
+        if snap:
+            raw["cur"] = snap
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(raw, fh, ensure_ascii=False, separators=(",", ":"))
+    # 大盤／櫃買整體本益比
+    sh_t, sh_o = update_shares(), otc_shares()
+    months = sorted(k for k in raw if k != "cur")
+    series_t, series_o = [], []
+    for ym in months + (["cur"] if "cur" in raw and raw["cur"]["d"][:7] >= (months[-1] if months else "") else []):
+        r = raw[ym]
+        key = r["d"][:7] if ym == "cur" else ym
+        if ym == "cur" and key in raw and raw[key]["d"] == r["d"]:
+            continue
+        pt, po = market_pe(r.get("t", {}), sh_t), market_pe(r.get("o", {}), sh_o)
+        ix = closes.get(r["d"])
+        if pt:
+            series_t.append([r["d"], pt, ix])
+        if po:
+            series_o.append([r["d"], po])
+
+    def bands(series, years=10):
+        if not series:
+            return None
+        cut = (dt.date.fromisoformat(series[-1][0]) - dt.timedelta(days=365 * years)).isoformat()
+        xs = [x[1] for x in series if x[0] >= cut]
+        return {"low": pct_of(xs, PE_LOW), "mid": pct_of(xs, PE_MID), "high": pct_of(xs, PE_HIGH), "min": min(xs), "max": max(xs), "n": len(xs), "from": cut}
+    out = {"updated": dt.datetime.now(TPE).strftime("%Y-%m-%d %H:%M"), "q": [PE_LOW, PE_MID, PE_HIGH],
+           "twse": series_t, "otc": series_o, "bt": bands(series_t), "bo": bands(series_o),
+           "otc_weight": "cap" if sh_o else "median"}
+    with open(os.path.join(DATA, "pe_market.json"), "w", encoding="utf-8") as fh:
+        json.dump(out, fh, ensure_ascii=False, separators=(",", ":"))
+    print(f"本益比：{len(months)} 個月；大盤 {series_t[-1][1] if series_t else '—'}、櫃買 {series_o[-1][1] if series_o else '—'}", flush=True)
+
+
+def pe_for_stocks(stocks):
+    """把每檔的月底本益比放進個股檔：s['pe'] = [[日期, 收盤, 本益比], ...]，加上便宜／合理／昂貴本益比。"""
+    path = os.path.join(DATA, "pe_raw.json")
+    if not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as fh:
+        raw = json.load(fh)
+    keys = sorted(k for k in raw if k != "cur")
+    snaps = [raw[k] for k in keys]
+    if "cur" in raw and (not keys or raw["cur"]["d"] > raw[keys[-1]]["d"]):
+        snaps.append(raw["cur"])
+    for code, s in stocks.items():
+        mk = "o" if s.get("mk") == "上櫃" else "t"
+        ser = []
+        for r in snaps:
+            v = (r.get(mk) or {}).get(code) or (r.get("t" if mk == "o" else "o") or {}).get(code)
+            if v and v[0] and v[1]:
+                ser.append([r["d"], v[0], v[1]])
+        if len(ser) < 6:
+            continue
+        cut = (dt.date.fromisoformat(ser[-1][0]) - dt.timedelta(days=365 * 5)).isoformat()
+        xs = [x[2] for x in ser if x[0] >= cut and x[2] < 300]
+        if len(xs) < 6:
+            continue
+        s["pe"] = {"s": ser, "low": pct_of(xs, PE_LOW), "mid": pct_of(xs, PE_MID), "high": pct_of(xs, PE_HIGH), "n": len(xs), "from": cut}
+
+
 def main():
     os.makedirs(DATA, exist_ok=True)
     if "--live" in sys.argv:
@@ -1802,7 +2025,8 @@ def main():
     build_market(closes)
     last_trade = dt.date.fromisoformat(max(closes)) if closes else None
     for step in (lambda: build_contrib(closes, update_shares()), lambda: update_futures(today, last_trade),
-                 lambda: update_monthly(sorted(closes), today), lambda: update_us_margin(closes)):
+                 lambda: update_monthly(sorted(closes), today), lambda: update_us_margin(closes),
+                 lambda: update_pe(closes, today)):
         try:
             step()
         except Exception as e:  # 單一功能失敗不影響其他資料
