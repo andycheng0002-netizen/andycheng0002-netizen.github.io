@@ -282,7 +282,20 @@ footer { font-size: 12.5px; color: var(--muted); max-width: 62ch; }
 .seg4 button { padding: 8px 1px; font-size: 13.5px; }
 .seg.mini { grid-template-columns: auto auto; padding: 2px; border-radius: 9px; }
 .seg.mini button { padding: 4px 10px; font-size: 13px; }
-.seg.mini.peix { grid-template-columns: 1fr 1fr; align-self: flex-start; }
+.pechips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -2px; padding: 2px; }
+.pechips::-webkit-scrollbar { display: none; }
+.pechips button { flex: none; background: var(--surface); border: 1px solid var(--line); color: var(--muted); font: inherit; font-size: 14px; padding: 7px 14px; border-radius: 999px; }
+.pechips button[aria-selected="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); font-weight: 700; }
+.vixtog { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #ff9a3c; }
+.vixtog input { accent-color: #ff9a3c; width: 18px; height: 18px; }
+.zc { touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.zcinfo { font-family: var(--font-num); font-size: 12px; color: var(--muted); min-height: 1.5em; display: flex; gap: 10px; flex-wrap: wrap; }
+.zcinfo b { color: var(--fg); font-weight: 500; }
+.vixchip { font-family: var(--font-num); font-size: 13px; padding: 3px 10px; border-radius: 999px; background: #2e1d0c; color: #ff9a3c; }
+.vstat { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
+.vstat div { background: var(--bg); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; min-width: 0; }
+.vstat span { font-size: 11.5px; color: var(--muted); }
+.vstat b { font-family: var(--font-num); font-weight: 500; font-size: 17px; }
 .pehero { border-radius: 16px; padding: 16px; border: 1px solid var(--line); background: var(--surface); display: flex; flex-direction: column; gap: 10px; }
 .pehero .top { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
 .pehero .big { font-family: var(--font-num); font-size: 40px; font-weight: 500; line-height: 1; }
@@ -529,7 +542,8 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
       <div class="panel pestock" id="pePanel" hidden>
         <div class="label">本益比河流圖（便宜價／合理價／昂貴價）</div>
         <div class="peprices" id="pePrices"></div>
-        <svg class="chart" id="peStock" viewBox="0 0 420 240" role="img" aria-label="股價與便宜價、合理價、昂貴價走勢"></svg>
+        <svg class="chart zc" id="peStock" viewBox="0 0 420 250" role="img" aria-label="股價與便宜價、合理價、昂貴價走勢"></svg>
+        <div class="zcinfo" id="peStockI"></div>
         <div class="legend pelg"><span><i style="background:var(--accent)"></i>股價</span><span><i class="dash" style="--c:var(--up)"></i>昂貴價</span><span><i class="dash" style="--c:#fff"></i>合理價</span><span><i class="dash" style="--c:var(--down)"></i>便宜價</span></div>
         <div class="small muted" id="peStockNote"></div>
       </div>
@@ -703,26 +717,37 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     </div>
 
     <div id="panePE" class="view" hidden>
-      <div class="seg mini peix" role="tablist" aria-label="市場">
-        <button role="tab" data-m="twse" aria-selected="true">上市（加權）</button>
-        <button role="tab" data-m="otc" aria-selected="false">上櫃（櫃買）</button>
+      <div class="pechips" role="tablist" aria-label="市場">
+        <button role="tab" data-m="twse">上市</button>
+        <button role="tab" data-m="otc">上櫃</button>
+        <button role="tab" data-m="spx">標普500</button>
+        <button role="tab" data-m="ixic">那斯達克</button>
+        <button role="tab" data-m="dji">道瓊</button>
+        <button role="tab" data-m="sox">費半</button>
+        <button role="tab" data-m="btc">比特幣</button>
       </div>
       <div class="pehero" id="peHero"></div>
       <div class="panel">
-        <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px">
-          <div class="label">本益比歷史走勢</div>
-          <div class="legend pelg"><span><i style="background:var(--accent)"></i>本益比</span><span><i class="dash" style="--c:var(--up)"></i>昂貴</span><span><i class="dash" style="--c:#fff"></i>合理</span><span><i class="dash" style="--c:var(--down)"></i>便宜</span></div>
+        <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px;align-items:center">
+          <div class="label" id="peChartT">本益比歷史走勢</div>
+          <label class="vixtog"><input type="checkbox" id="peVix" checked> 疊加 VIX</label>
         </div>
-        <svg class="chart" id="peChart" viewBox="0 0 420 240" role="img" aria-label="本益比歷史走勢與便宜、合理、昂貴線"></svg>
+        <div class="legend pelg" id="peLg1"></div>
+        <svg class="chart zc" id="peChart" viewBox="0 0 420 250" role="img" aria-label="估值歷史走勢"></svg>
+        <div class="zcinfo" id="peChartI"></div>
       </div>
       <div class="panel" id="peIdxPanel">
-        <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px">
-          <div class="label">加權指數 vs 便宜／合理／昂貴指數</div>
-          <div class="legend pelg"><span><i style="background:var(--accent)"></i>加權指數</span><span><i class="dash" style="--c:var(--up)"></i>昂貴</span><span><i class="dash" style="--c:#fff"></i>合理</span><span><i class="dash" style="--c:var(--down)"></i>便宜</span></div>
-        </div>
-        <svg class="chart" id="peIdx" viewBox="0 0 420 240" role="img" aria-label="加權指數與本益比河流圖"></svg>
-        <div class="small muted">便宜／合理／昂貴指數＝當時的大盤獲利 × 便宜／合理／昂貴本益比。指數在紅線之上代表比歷史昂貴，在綠線之下代表比歷史便宜。</div>
+        <div class="label" id="peIdxT">指數 vs 便宜／合理／昂貴</div>
+        <div class="legend pelg" id="peLg2"></div>
+        <svg class="chart zc" id="peIdx" viewBox="0 0 420 250" role="img" aria-label="價格河流圖"></svg>
+        <div class="zcinfo" id="peIdxI"></div>
+        <div class="small muted" id="peIdxNote"></div>
       </div>
+      <div class="panel" id="peVixPanel">
+        <div class="label">VIX 恐慌之後，這個市場怎麼走</div>
+        <div id="peVixStat"></div>
+      </div>
+      <div class="small muted">圖表操作：雙指在圖上張開／捏合可以放大縮小；單指左右拖曳移動、按住看數值；點兩下還原。</div>
       <div class="panel small muted" id="peNote"></div>
     </div>
 
@@ -3308,80 +3333,259 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
 
 
   /* ---------- 本益比：大盤／櫃買／個股 ---------- */
-  var PE = { d: null, m: LS.get("beat0050.pem") === "otc" ? "otc" : "twse" };
+  var PE = { d: null, v: null, m: ["twse", "otc", "spx", "ixic", "dji", "sox", "btc"].indexOf(LS.get("beat0050.pem")) >= 0 ? LS.get("beat0050.pem") : "twse" };
+  var PE_NM = { twse: "上市（加權指數）", otc: "上櫃（櫃買）", spx: "標普 500", ixic: "那斯達克", dji: "道瓊", sox: "費城半導體", btc: "比特幣" };
   function peZone(v, lo, mid, hi) {
     if (v == null) return ["", "—"];
     return v <= lo ? ["cheap", "便宜區"] : v <= mid ? ["fair", "合理偏低"] : v <= hi ? ["rich", "合理偏高"] : ["exp", "昂貴區"];
   }
-  function peBandChart(svg, rows, opt) {
-    // rows: [{d, v, lo, mid, hi}]；opt: {fmt}
-    if (rows.length < 2) { svg.innerHTML = '<text x="210" y="120" text-anchor="middle" fill="var(--muted)" font-size="13">資料還不夠</text>'; return; }
-    var W = 420, H = 240, L = 44, R = 50, T = 10, B = 24, n = rows.length;
-    var vals = []; rows.forEach(function (r) { [r.v, r.lo, r.mid, r.hi].forEach(function (x) { if (x != null) vals.push(x); }); });
+  function vixZone(v) { return v == null ? "" : v < 15 ? "非常平靜" : v < 20 ? "正常" : v < 30 ? "偏緊張" : "恐慌"; }
+  function pctl(xs, q) { xs = xs.filter(function (x) { return x != null && isFinite(x); }).sort(function (a, b) { return a - b; }); if (!xs.length) return null; var k = (xs.length - 1) * q, l = Math.floor(k), h = Math.min(l + 1, xs.length - 1); return xs[l] + (xs[h] - xs[l]) * (k - l); }
+
+  /* ---- 可縮放圖表：雙指縮放、單指拖曳／按住看數值、點兩下還原 ---- */
+  function zchart(svg, cfg) {
+    var z = svg._z || (svg._z = { a: 0, b: 0, hover: -1 });
+    var keep = z.cfg && z.key === cfg.key && z.n === cfg.rows.length;
+    z.cfg = cfg; z.key = cfg.key; z.n = cfg.rows.length;
+    if (!keep) { z.a = 0; z.b = Math.max(0, cfg.rows.length - 1); z.hover = -1; }
+    if (!svg._zh) zbind(svg);
+    zdraw(svg);
+  }
+  function zdraw(svg) {
+    var z = svg._z, cfg = z.cfg, all = cfg.rows, info = $(svg.id + "I");
+    if (!all || all.length < 2) { svg.innerHTML = '<text x="210" y="125" text-anchor="middle" fill="var(--muted)" font-size="13">' + (cfg.empty || "資料還不夠") + "</text>"; if (info) info.innerHTML = ""; return; }
+    var a = Math.max(0, Math.round(z.a)), b = Math.min(all.length - 1, Math.round(z.b)), rows = all.slice(a, b + 1), n = rows.length;
+    var W = 420, H = 250, L = 46, R = cfg.vix ? 40 : 48, T = 10, B = 24, lg = !!cfg.log;
+    function tv(v) { return lg ? Math.log(v) : v; }
+    var vals = [];
+    rows.forEach(function (r) { [r.v, r.lo, r.mid, r.hi].forEach(function (x) { if (x != null && isFinite(x) && (!lg || x > 0)) vals.push(tv(Math.min(x, cfg.cap || Infinity))); }); });
     var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals), pad = (hi - lo) * 0.06 || 1;
     lo -= pad; hi += pad;
-    var st = niceStep(hi - lo, 5), y0 = Math.floor(lo / st) * st, y1 = Math.ceil(hi / st) * st;
-    function X(i) { return L + (W - L - R) * i / (n - 1); }
-    function Y(v) { return T + (H - T - B) * (1 - (v - y0) / (y1 - y0)); }
+    var ticks = [];
+    if (lg) { var e0 = Math.floor(lo / Math.LN10), e1 = Math.ceil(hi / Math.LN10); for (var e = e0; e <= e1; e++) [1, 2, 5].forEach(function (m) { var x = Math.log(m * Math.pow(10, e)); if (x >= lo && x <= hi) ticks.push(x); }); }
+    else { var st = niceStep(hi - lo, 5); lo = Math.floor(lo / st) * st; hi = Math.ceil(hi / st) * st; for (var t = lo; t <= hi + 1e-9; t += st) ticks.push(t); }
+    function X(i) { return L + (W - L - R) * (n === 1 ? 0.5 : i / (n - 1)); }
+    function Y(v) { return T + (H - T - B) * (1 - (tv(Math.min(v, cfg.cap || Infinity)) - lo) / (hi - lo)); }
+    var fmt = cfg.fmt || function (x) { return Math.round(x); };
     var g = "";
-    for (var v = y0; v <= y1 + 1e-9; v += st) {
-      g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="var(--line)"/>';
-      g += '<text x="' + (L - 5) + '" y="' + (Y(v) + 4) + '" text-anchor="end" font-size="10.5" fill="var(--muted)" ' + MONO + ">" + (opt.fmt ? opt.fmt(v) : Math.round(v)) + "</text>";
-    }
-    var lastY = "";
+    // VIX 恐慌月份（月高點 ≥ 30）用橘色直條標出
+    if (cfg.vix) rows.forEach(function (r, i) { if (r.hot) g += '<rect x="' + (X(i) - (W - L - R) / Math.max(n - 1, 1) / 2).toFixed(1) + '" y="' + T + '" width="' + Math.max(1.5, (W - L - R) / Math.max(n - 1, 1)).toFixed(1) + '" height="' + (H - T - B) + '" fill="#ff9a3c" opacity=".16"/>'; });
+    ticks.forEach(function (t) {
+      var y = T + (H - T - B) * (1 - (t - lo) / (hi - lo));
+      g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" stroke="var(--line)"/>';
+      g += '<text x="' + (L - 5) + '" y="' + (y + 4) + '" text-anchor="end" font-size="10.5" fill="var(--muted)" ' + MONO + ">" + fmt(lg ? Math.exp(t) : t) + "</text>";
+    });
+    var span = rows[n - 1].d.slice(0, 4) - rows[0].d.slice(0, 4), every = span > 24 ? 5 : span > 8 ? 2 : 1, lastY = "";
     rows.forEach(function (r, i) {
       var y = r.d.slice(0, 4);
-      if (y !== lastY && (i === 0 || r.d.slice(5, 7) <= "02")) { if (i > 0 && (+y) % (n > 80 ? 2 : 1) === 0) g += '<text x="' + X(i) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="10.5" fill="var(--muted)" ' + MONO + ">" + y + "</text>"; lastY = y; }
+      if (y !== lastY) { if (i > 0 && (+y) % every === 0) g += '<text x="' + X(i) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="10.5" fill="var(--muted)" ' + MONO + ">" + (span <= 2 ? r.d.slice(0, 7).replace("-", "/") : y) + "</text>"; lastY = y; }
     });
-    function path(k) { var d = "", on = false; rows.forEach(function (r, i) { if (r[k] == null) { on = false; return; } d += (on ? "L" : "M") + X(i).toFixed(1) + " " + Y(r[k]).toFixed(1); on = true; }); return d; }
-    // 昂貴以上、便宜以下的淡色區塊
-    var upA = "", dnA = "";
-    rows.forEach(function (r, i) { upA += (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(r.hi).toFixed(1); dnA += (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(r.lo).toFixed(1); });
-    g += '<path d="' + upA + "L" + X(n - 1) + " " + T + "L" + X(0) + " " + T + 'Z" fill="var(--up)" opacity=".07"/>';
-    g += '<path d="' + dnA + "L" + X(n - 1) + " " + (H - B) + "L" + X(0) + " " + (H - B) + 'Z" fill="var(--down)" opacity=".08"/>';
-    [["hi", "var(--up)", "昂貴"], ["mid", "#fff", "合理"], ["lo", "var(--down)", "便宜"]].forEach(function (k) {
-      g += '<path d="' + path(k[0]) + '" fill="none" stroke="' + k[1] + '" stroke-width="1.3" stroke-dasharray="5 4" opacity=".9"/>';
-      var lv = rows[n - 1][k[0]];
-      if (lv != null) g += '<text x="' + (W - R + 4) + '" y="' + (Y(lv) + 4) + '" font-size="10.5" fill="' + k[1] + '" ' + MONO + ">" + (opt.fmt ? opt.fmt(lv) : Math.round(lv)) + "</text>";
-    });
+    function path(k) { var d = "", on = false; rows.forEach(function (r, i) { if (r[k] == null || (lg && r[k] <= 0)) { on = false; return; } d += (on ? "L" : "M") + X(i).toFixed(1) + " " + Y(r[k]).toFixed(1); on = true; }); return d; }
+    var hasB = rows.some(function (r) { return r.hi != null; });
+    if (hasB) {
+      var upA = "", dnA = "";
+      rows.forEach(function (r, i) { if (r.hi == null) return; upA += (upA ? "L" : "M") + X(i).toFixed(1) + " " + Y(r.hi).toFixed(1); dnA += (dnA ? "L" : "M") + X(i).toFixed(1) + " " + Y(r.lo).toFixed(1); });
+      g += '<path d="' + upA + "L" + X(n - 1) + " " + T + "L" + X(0) + " " + T + 'Z" fill="var(--up)" opacity=".06"/>';
+      g += '<path d="' + dnA + "L" + X(n - 1) + " " + (H - B) + "L" + X(0) + " " + (H - B) + 'Z" fill="var(--down)" opacity=".07"/>';
+      [["hi", "var(--up)"], ["mid", "#fff"], ["lo", "var(--down)"]].forEach(function (k) {
+        g += '<path d="' + path(k[0]) + '" fill="none" stroke="' + k[1] + '" stroke-width="1.3" stroke-dasharray="5 4" opacity=".9"/>';
+        var lv = rows[n - 1][k[0]];
+        if (lv != null && !cfg.vix) g += '<text x="' + (W - R + 4) + '" y="' + (Y(lv) + 4) + '" font-size="10.5" fill="' + k[1] + '" ' + MONO + ">" + fmt(lv) + "</text>";
+      });
+    }
+    // VIX 右軸
+    if (cfg.vix) {
+      var vx = rows.map(function (r) { return r.vix; }).filter(function (x) { return x != null; });
+      if (vx.length) {
+        var vmax = Math.max(40, Math.ceil(Math.max.apply(null, vx) / 10) * 10);
+        var VY = function (v) { return T + (H - T - B) * (1 - v / vmax); };
+        var vd = "", on = false;
+        rows.forEach(function (r, i) { if (r.vix == null) { on = false; return; } vd += (on ? "L" : "M") + X(i).toFixed(1) + " " + VY(r.vix).toFixed(1); on = true; });
+        g += '<path d="' + vd + '" fill="none" stroke="#ff9a3c" stroke-width="1.2" opacity=".85"/>';
+        [0, 20, 40, 60, 80].forEach(function (v) { if (v <= vmax && v > 0) g += '<text x="' + (W - R + 4) + '" y="' + (VY(v) + 4) + '" font-size="10" fill="#ff9a3c" ' + MONO + ">" + v + "</text>"; });
+        g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + VY(30) + '" y2="' + VY(30) + '" stroke="#ff9a3c" stroke-dasharray="2 4" opacity=".5"/>';
+      }
+    }
     g += '<path d="' + path("v") + '" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>';
-    var lr = rows[n - 1];
-    g += '<circle cx="' + X(n - 1) + '" cy="' + Y(lr.v) + '" r="3.5" fill="var(--accent)"/>';
+    var hv = z.hover >= a && z.hover <= b ? z.hover - a : n - 1, hr = rows[hv];
+    if (z.hover >= 0) g += '<line x1="' + X(hv) + '" x2="' + X(hv) + '" y1="' + T + '" y2="' + (H - B) + '" stroke="#fff" opacity=".45"/>';
+    if (hr.v != null) g += '<circle cx="' + X(hv) + '" cy="' + Y(hr.v) + '" r="3.5" fill="var(--accent)"/>';
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
     svg.innerHTML = g;
+    z.geo = { L: L, R: R, W: W, a: a, n: n };
+    if (info) {
+      var h = "<span>" + hr.d.replace(/-/g, "/").slice(0, 10) + "</span><span>" + (cfg.vname || "值") + " <b>" + (hr.v == null ? "—" : fmt(hr.v)) + "</b></span>";
+      if (hr.hi != null) h += '<span>便宜 <b class="down">' + fmt(hr.lo) + "</b> 合理 <b>" + fmt(hr.mid) + '</b> 昂貴 <b class="up">' + fmt(hr.hi) + "</b></span>";
+      if (cfg.vix && hr.vix != null) h += '<span style="color:#ff9a3c">VIX <b style="color:#ff9a3c">' + hr.vix.toFixed(1) + "</b>" + (hr.vmax != null ? "（月高 " + hr.vmax.toFixed(0) + "）" : "") + "</span>";
+      if (n < all.length) h += '<span>放大中：' + rows[0].d.slice(0, 7).replace("-", "/") + "–" + rows[n - 1].d.slice(0, 7).replace("-", "/") + "</span>";
+      info.innerHTML = h;
+    }
   }
+  function zbind(svg) {
+    svg._zh = true;
+    var ptr = {}, pinch = null, drag = null, lastTap = 0, holdT = null;
+    function idxAt(cx) {
+      var z = svg._z, g = z.geo; if (!g) return 0;
+      var r = svg.getBoundingClientRect(), x = (cx - r.left) / r.width * g.W;
+      return g.a + Math.max(0, Math.min(g.n - 1, Math.round((x - g.L) / (g.W - g.L - g.R) * (g.n - 1))));
+    }
+    function clamp(z) {
+      var N = z.cfg.rows.length - 1, w = Math.max(6, Math.min(N, z.b - z.a));
+      if (z.a < 0) { z.a = 0; z.b = w; } if (z.b > N) { z.b = N; z.a = N - w; }
+      z.a = Math.max(0, z.a); z.b = Math.min(N, Math.max(z.a + Math.min(6, N), z.b));
+    }
+    svg.addEventListener("pointerdown", function (e) {
+      ptr[e.pointerId] = e.clientX;
+      var ids = Object.keys(ptr), z = svg._z;
+      if (ids.length === 2) {
+        clearTimeout(holdT);
+        pinch = { d: Math.abs(ptr[ids[0]] - ptr[ids[1]]) || 1, a: z.a, b: z.b, mid: idxAt((ptr[ids[0]] + ptr[ids[1]]) / 2) };
+        drag = null; svg.style.touchAction = "none";
+        try { svg.setPointerCapture(e.pointerId); } catch (x) {}
+        return;
+      }
+      var now = Date.now();
+      if (now - lastTap < 300) { z.a = 0; z.b = z.cfg.rows.length - 1; z.hover = -1; zdraw(svg); lastTap = 0; return; }
+      lastTap = now;
+      drag = { x: e.clientX, a: z.a, b: z.b, moved: false, hold: false };
+      holdT = setTimeout(function () { if (drag && !drag.moved) { drag.hold = true; z.hover = idxAt(e.clientX); zdraw(svg); } }, 250);
+    });
+    svg.addEventListener("pointermove", function (e) {
+      if (!(e.pointerId in ptr)) return;
+      ptr[e.pointerId] = e.clientX;
+      var ids = Object.keys(ptr), z = svg._z;
+      if (ids.length === 2 && pinch) {
+        e.preventDefault();
+        var d = Math.abs(ptr[ids[0]] - ptr[ids[1]]) || 1, w = (pinch.b - pinch.a) * pinch.d / d, f = (pinch.mid - pinch.a) / ((pinch.b - pinch.a) || 1);
+        z.a = pinch.mid - w * f; z.b = z.a + w; clamp(z); zdraw(svg);
+      } else if (drag) {
+        var dx = e.clientX - drag.x;
+        if (Math.abs(dx) > 6) drag.moved = true;
+        if (drag.hold) { z.hover = idxAt(e.clientX); zdraw(svg); return; }
+        if (drag.moved && (drag.b - drag.a) < z.cfg.rows.length - 1) {
+          var r = svg.getBoundingClientRect(), g = z.geo, per = (drag.b - drag.a) / ((g.W - g.L - g.R) / g.W * r.width);
+          z.a = drag.a - dx * per; z.b = drag.b - dx * per; clamp(z); zdraw(svg);
+        }
+      }
+    });
+    function up(e) {
+      delete ptr[e.pointerId];
+      clearTimeout(holdT);
+      var z = svg._z;
+      if (drag && !drag.moved && !drag.hold) { z.hover = idxAt(e.clientX); zdraw(svg); }
+      if (Object.keys(ptr).length < 2) { pinch = null; svg.style.touchAction = ""; }
+      if (!Object.keys(ptr).length) drag = null;
+    }
+    svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", up); svg.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse") up(e); });
+    // 第二根手指放上去前，Safari 需要 touchstart 先擋掉頁面縮放
+    svg.addEventListener("touchstart", function (e) { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+    svg.addEventListener("touchmove", function (e) { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+  }
+  function peBandChart(svg, rows, opt) { zchart(svg, Object.assign({ rows: rows, key: svg.id }, opt || {})); }
+
   function setPEPane() {
-    document.querySelectorAll(".peix button").forEach(function (b) { b.setAttribute("aria-selected", b.getAttribute("data-m") === PE.m); });
-    if (PE.d) return renderPE();
-    getJSON("data/pe_market.json?t=" + Date.now()).then(function (j) { PE.d = j || {}; renderPE(); });
+    document.querySelectorAll(".pechips button").forEach(function (b) { b.setAttribute("aria-selected", b.getAttribute("data-m") === PE.m); });
+    if (PE.d && PE.v) return renderPE();
+    Promise.all([getJSON("data/pe_market.json?t=" + Date.now()), getJSON("data/valuation.json?t=" + Date.now())]).then(function (a) { PE.d = a[0] || {}; PE.v = a[1] || {}; renderPE(); });
   }
-  document.querySelectorAll(".peix button").forEach(function (b) {
+  document.querySelectorAll(".pechips button").forEach(function (b) {
     b.addEventListener("click", function () { PE.m = b.getAttribute("data-m"); LS.set("beat0050.pem", PE.m); setPEPane(); });
   });
+  $("peVix").addEventListener("change", function () { LS.set("beat0050.pevix", this.checked ? "1" : "0"); renderPE(); });
+  $("peVix").checked = LS.get("beat0050.pevix") !== "0";
+  function vixMap() {
+    var m = {}; ((PE.v || {}).vix || []).forEach(function (r) { if (r[0] !== "now") m[r[0]] = r; }); return m;
+  }
+  // 依市場整理成 {main:[[ym, 值]], price:[[ym, 價]], kind:"pe"|"mayer"|"px", bands}
+  function peSeries(m) {
+    var d = PE.d || {}, v = PE.v || {}, px = (v.px || {});
+    function toMap(arr) { var o = {}; (arr || []).forEach(function (r) { o[r[0].slice(0, 7)] = r[1]; }); return o; }
+    if (m === "twse" || m === "otc") {
+      var ser = d[m] || [], bd = m === "twse" ? d.bt : d.bo;
+      return { kind: "pe", main: ser.map(function (r) { return [r[0], r[1]]; }), price: m === "twse" ? ser.filter(function (r) { return r[2]; }).map(function (r) { return [r[0], r[2]]; }) : [], bands: bd && { low: bd.low, mid: bd.mid, high: bd.high, min: bd.min, max: bd.max, from: bd.from, n: bd.n } };
+    }
+    if (m === "spx" || m === "btc") {
+      var main = m === "spx" ? (v.spx_pe || []) : (v.btc_mayer || []), cut = main.length ? (m === "spx" ? "1996-01" : "2011-01") : "";
+      var xs = main.filter(function (r) { return r[0] >= cut; }).map(function (r) { return r[1]; });
+      var pm = toMap(px[m]);
+      return { kind: m === "spx" ? "pe" : "mayer", main: main.filter(function (r) { return r[0] >= "1990-01"; }), price: main.filter(function (r) { return pm[r[0]]; }).map(function (r) { return [r[0], pm[r[0]]]; }),
+        bands: xs.length > 12 ? { low: pctl(xs, 0.2), mid: pctl(xs, 0.5), high: pctl(xs, 0.8), min: Math.min.apply(null, xs), max: Math.max.apply(null, xs), from: cut, n: xs.length } : null };
+    }
+    return { kind: "px", main: (px[m] || []).filter(function (r) { return r[0] >= "1990-01"; }), price: px[m] || [], bands: null };
+  }
   function renderPE() {
-    var j = PE.d || {}, ser = j[PE.m] || [], bd = PE.m === "twse" ? j.bt : j.bo, nm = PE.m === "twse" ? "上市（加權指數）" : "上櫃（櫃買）";
-    if (!ser.length || !bd) {
-      $("peHero").innerHTML = '<div class="muted">還沒有本益比資料。GitHub 第一次會補抓 2016 年以來每個月底的本益比（大約 30–40 分鐘），跑完後就會出現。</div>';
-      $("peChart").innerHTML = ""; $("peIdx").innerHTML = ""; $("peIdxPanel").hidden = true; $("peNote").textContent = ""; return;
+    var m = PE.m, S = peSeries(m), bd = S.bands, nm = PE_NM[m], useVix = $("peVix").checked, vm = vixMap();
+    var vnow = ((PE.v || {}).vix || []).filter(function (r) { return r[0] === "now"; })[0];
+    var vchip = vnow ? '<span class="vixchip">VIX ' + (+vnow[2]).toFixed(1) + "・" + vixZone(vnow[2]) + "</span>" : "";
+    if (!S.main.length) {
+      $("peHero").innerHTML = '<div class="muted">' + nm + " 的資料還沒準備好。" + (m === "twse" || m === "otc" ? "GitHub 第一次會補抓 2016 年以來的本益比（約 30–40 分鐘）。" : "美股與比特幣資料每天抓一次，下一次更新完成後就會出現。") + "</div>";
+      ["peChart", "peIdx"].forEach(function (id) { $(id).innerHTML = ""; $(id + "I").innerHTML = ""; });
+      $("peIdxPanel").hidden = true; $("peVixPanel").hidden = true; $("peNote").textContent = ""; return;
     }
-    var last = ser[ser.length - 1], v = last[1], z = peZone(v, bd.low, bd.mid, bd.high);
-    var span = bd.max - bd.min || 1;
-    function at(x) { return Math.max(0, Math.min(100, (x - bd.min) / span * 100)).toFixed(1) + "%"; }
-    $("peHero").innerHTML = '<div class="label">' + nm + " 整體本益比・" + last[0].replace(/-/g, "/") + "</div>" +
-      '<div class="top"><div class="big">' + v.toFixed(1) + '<small>倍</small></div><span class="pezone ' + z[0] + '">' + z[1] + "</span></div>" +
-      '<div class="perange" style="--a:' + at(bd.low) + ";--b:" + at(bd.high) + '"><div class="trk"></div><div class="m" style="left:' + at(v) + '"></div>' +
-      '<span class="lb" style="left:0;transform:none">' + bd.min.toFixed(1) + '</span><span class="lb" style="left:' + at(bd.low) + '">便宜 ' + bd.low.toFixed(1) + '</span><span class="lb" style="left:' + at(bd.high) + '">昂貴 ' + bd.high.toFixed(1) + '</span><span class="lb" style="right:0;left:auto;transform:none">' + bd.max.toFixed(1) + "</span></div>" +
-      '<div class="pebands"><div class="c"><span>便宜本益比</span><b>' + bd.low.toFixed(1) + '</b></div><div><span>合理本益比</span><b>' + bd.mid.toFixed(1) + '</b></div><div class="e"><span>昂貴本益比</span><b>' + bd.high.toFixed(1) + "</b></div></div>";
-    peBandChart($("peChart"), ser.map(function (r) { return { d: r[0], v: r[1], lo: bd.low, mid: bd.mid, hi: bd.high }; }), { fmt: function (x) { return x.toFixed(0); } });
-    var withIx = PE.m === "twse" ? ser.filter(function (r) { return r[2]; }) : [];
-    $("peIdxPanel").hidden = !withIx.length;
-    if (withIx.length) {
-      var rows = withIx.map(function (r) { var e = r[2] / r[1]; return { d: r[0], v: r[2], lo: e * bd.low, mid: e * bd.mid, hi: e * bd.high }; });
-      peBandChart($("peIdx"), rows, { fmt: function (x) { return x >= 10000 ? Math.round(x / 1000) + "k" : Math.round(x); } });
+    var last = S.main[S.main.length - 1], v = last[1];
+    var unit = S.kind === "pe" ? "倍" : S.kind === "mayer" ? "倍（Mayer）" : "";
+    var fmtV = S.kind === "mayer" ? function (x) { return x.toFixed(2); } : S.kind === "pe" ? function (x) { return x.toFixed(1); } : function (x) { return x >= 1000 ? Math.round(x).toLocaleString() : x.toFixed(1); };
+    var h = '<div class="label">' + nm + (S.kind === "pe" ? " 本益比" : S.kind === "mayer" ? " 估值（價格 ÷ 200 日均線）" : " 指數") + "・" + last[0].replace(/-/g, "/").slice(0, 10) + "</div>";
+    if (bd) {
+      var z = peZone(v, bd.low, bd.mid, bd.high), span = bd.max - bd.min || 1;
+      var at = function (x) { return Math.max(0, Math.min(100, (x - bd.min) / span * 100)).toFixed(1) + "%"; };
+      h += '<div class="top"><div class="big">' + fmtV(v) + "<small>" + unit + '</small></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><span class="pezone ' + z[0] + '">' + z[1] + "</span>" + vchip + "</div></div>" +
+        '<div class="perange" style="--a:' + at(bd.low) + ";--b:" + at(bd.high) + '"><div class="trk"></div><div class="m" style="left:' + at(v) + '"></div>' +
+        '<span class="lb" style="left:0;transform:none">' + fmtV(bd.min) + '</span><span class="lb" style="left:' + at(bd.low) + '">便宜 ' + fmtV(bd.low) + '</span><span class="lb" style="left:' + at(bd.high) + '">昂貴 ' + fmtV(bd.high) + '</span><span class="lb" style="right:0;left:auto;transform:none">' + fmtV(bd.max) + "</span></div>" +
+        '<div class="pebands"><div class="c"><span>便宜</span><b>' + fmtV(bd.low) + '</b></div><div><span>合理</span><b>' + fmtV(bd.mid) + '</b></div><div class="e"><span>昂貴</span><b>' + fmtV(bd.high) + "</b></div></div>";
+    } else {
+      var pk = Math.max.apply(null, S.main.map(function (r) { return r[1]; })), dd = v / pk - 1;
+      h += '<div class="top"><div class="big" style="font-size:34px">' + fmtV(v) + '</div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><span class="pezone ' + (dd < -0.2 ? "cheap" : dd < -0.1 ? "fair" : "rich") + '">距歷史高點 ' + pct(dd, 1) + "</span>" + vchip + "</div></div>" +
+        '<div class="small muted">' + nm + "沒有可以免費取得的歷史本益比資料，這裡改用指數走勢和 VIX 比較。如需估值參考，可看「標普500」的本益比。</div>";
+    }
+    $("peHero").innerHTML = h;
+    // 主圖：估值（或指數）＋ VIX
+    function row(ym, val) {
+      var k = ym.slice(0, 7), vv = vm[k];
+      var r = { d: ym, v: val, vix: vv ? vv[1] : null, vmax: vv ? vv[2] : null, hot: vv ? vv[2] >= 30 : false };
+      if (bd) { r.lo = bd.low; r.mid = bd.mid; r.hi = bd.high; }
+      return r;
+    }
+    $("peChartT").textContent = S.kind === "pe" ? "本益比歷史走勢" : S.kind === "mayer" ? "Mayer 倍數歷史走勢" : "指數歷史走勢（對數刻度）";
+    $("peLg1").innerHTML = '<span><i style="background:var(--accent)"></i>' + (S.kind === "pe" ? "本益比" : S.kind === "mayer" ? "Mayer 倍數" : "指數") + "</span>" + (bd ? '<span><i class="dash" style="--c:var(--up)"></i>昂貴</span><span><i class="dash" style="--c:#fff"></i>合理</span><span><i class="dash" style="--c:var(--down)"></i>便宜</span>' : "") + (useVix ? '<span><i style="background:#ff9a3c"></i>VIX（右軸）</span><span><i style="background:#ff9a3c;opacity:.35;height:8px"></i>VIX ≥ 30 恐慌月</span>' : "");
+    zchart($("peChart"), { key: "m-" + m, rows: S.main.map(function (r) { return row(r[0], r[1]); }), vix: useVix, log: S.kind === "px", fmt: S.kind === "px" ? function (x) { return x >= 10000 ? Math.round(x / 1000) + "k" : Math.round(x); } : fmtV, vname: S.kind === "pe" ? "本益比" : S.kind === "mayer" ? "Mayer" : "指數", cap: S.kind === "pe" ? (m === "spx" ? 50 : 60) : null });
+    // 價格河流圖
+    var river = bd && S.price.length > 6;
+    $("peIdxPanel").hidden = !river;
+    if (river) {
+      var mainMap = {}; S.main.forEach(function (r) { mainMap[r[0]] = r[1]; });
+      var rows = S.price.filter(function (r) { return mainMap[r[0]]; }).map(function (r) { var e = r[1] / mainMap[r[0]]; var o = row(r[0], r[1]); o.lo = e * bd.low; o.mid = e * bd.mid; o.hi = e * bd.high; return o; });
+      $("peIdxT").textContent = (m === "twse" ? "加權指數" : m === "spx" ? "標普 500" : "比特幣") + " vs 便宜／合理／昂貴" + (m === "btc" ? "價" : "指數");
+      $("peLg2").innerHTML = '<span><i style="background:var(--accent)"></i>' + (m === "btc" ? "價格" : "指數") + '</span><span><i class="dash" style="--c:var(--up)"></i>昂貴</span><span><i class="dash" style="--c:#fff"></i>合理</span><span><i class="dash" style="--c:var(--down)"></i>便宜</span>';
+      zchart($("peIdx"), { key: "r-" + m, rows: rows, log: m === "btc" || m === "spx", fmt: function (x) { return x >= 10000 ? Math.round(x / 1000) + "k" : Math.round(x); }, vname: m === "btc" ? "價格" : "指數" });
       var lr = rows[rows.length - 1];
-      $("peHero").innerHTML += '<div class="small">換算成加權指數：便宜 <b class="down num">' + Math.round(lr.lo).toLocaleString() + "</b>、合理 <b class=\"num\">" + Math.round(lr.mid).toLocaleString() + "</b>、昂貴 <b class=\"up num\">" + Math.round(lr.hi).toLocaleString() + "</b>（目前 " + Math.round(lr.v).toLocaleString() + "）</div>";
+      $("peIdxNote").textContent = "目前換算：便宜 " + Math.round(lr.lo).toLocaleString() + "、合理 " + Math.round(lr.mid).toLocaleString() + "、昂貴 " + Math.round(lr.hi).toLocaleString() + "（月底 " + Math.round(lr.v).toLocaleString() + "）。" + (m === "btc" ? "＝200 日均線 × 便宜／合理／昂貴 Mayer 倍數。" : "＝當時獲利 × 便宜／合理／昂貴本益比。");
     }
-    $("peNote").textContent = "整體本益比＝所有有獲利公司的總市值 ÷ 總獲利（近四季），和證交所公布的算法相同，虧損公司不列入；" + (PE.m === "otc" && j.otc_weight === "median" ? "上櫃目前抓不到股數，暫用本益比中位數；" : "") +
-      "每月底取一筆，加上最新一天。便宜／合理／昂貴＝" + (bd.from ? bd.from.slice(0, 4) + " 年以來" : "過去") + "本益比的第 20／50／80 百分位（共 " + bd.n + " 筆）。本益比只反映過去獲利，景氣轉折時會失真，請當參考。";
+    // VIX 恐慌之後的表現
+    var pxs = S.kind === "px" ? S.main : S.price, pm = {};
+    pxs.forEach(function (r) { pm[r[0].slice(0, 7)] = r[1]; });
+    var months = Object.keys(pm).sort(), evs = [], prevHot = false;
+    months.forEach(function (k, i) {
+      var vv = vm[k], hot = vv && vv[2] >= 30;
+      if (hot && !prevHot && i + 12 < months.length) evs.push([k, pm[months[i + 3]] / pm[k] - 1, pm[months[i + 12]] / pm[k] - 1, vv[2]]);
+      prevHot = hot;
+    });
+    $("peVixPanel").hidden = !pxs.length;
+    if (evs.length) {
+      var avg3 = evs.reduce(function (s, e) { return s + e[1]; }, 0) / evs.length, avg12 = evs.reduce(function (s, e) { return s + e[2]; }, 0) / evs.length, win = evs.filter(function (e) { return e[2] > 0; }).length;
+      var corr = (function () {
+        var xs = [], ys = []; S.main.forEach(function (r) { var vv = vm[r[0].slice(0, 7)]; if (vv) { xs.push(r[1]); ys.push(vv[1]); } });
+        if (xs.length < 12) return null;
+        var mx = xs.reduce(function (a, b) { return a + b; }, 0) / xs.length, my = ys.reduce(function (a, b) { return a + b; }, 0) / ys.length, sxy = 0, sx = 0, sy = 0;
+        xs.forEach(function (x, i) { sxy += (x - mx) * (ys[i] - my); sx += (x - mx) * (x - mx); sy += (ys[i] - my) * (ys[i] - my); });
+        return sxy / Math.sqrt(sx * sy);
+      })();
+      $("peVixStat").innerHTML = '<div class="small">VIX 月高點第一次衝上 30 的月份共 <b>' + evs.length + "</b> 次（" + evs.slice(-4).map(function (e) { return e[0].replace("-", "/"); }).join("、") + (evs.length > 4 ? "…" : "") + "）。在那個月底買進：</div>" +
+        '<div class="vstat"><div><span>3 個月後平均</span><b class="' + cls(avg3) + '">' + pct(avg3, 1, true) + '</b></div><div><span>12 個月後平均</span><b class="' + cls(avg12) + '">' + pct(avg12, 1, true) + '</b></div><div><span>12 個月後上漲</span><b>' + win + "／" + evs.length + "</b></div></div>" +
+        (corr != null ? '<div class="small muted" style="margin-top:6px">' + (S.kind === "pe" ? "本益比" : S.kind === "mayer" ? "Mayer 倍數" : "指數") + "和 VIX 的相關係數 r = <b>" + corr.toFixed(2) + "</b>（" + (corr < -0.3 ? "VIX 越高、" + (S.kind === "px" ? "指數" : "估值") + "越低，恐慌時估值常被壓低" : corr > 0.3 ? "兩者同向變動" : "關係不明顯") + "）。次數少，只能當參考。</div>" : "");
+    } else $("peVixStat").innerHTML = '<div class="small muted">這段期間 VIX 沒有衝上 30，或資料還不夠。</div>';
+    var note = { twse: "整體本益比＝有獲利公司的總市值 ÷ 總獲利（近四季），和證交所算法相同；每月底一筆加最新一天。", otc: "上櫃整體本益比＝有獲利公司的總市值 ÷ 總獲利" + ((PE.d || {}).otc_weight === "median" ? "（目前抓不到股數，暫用中位數）" : "") + "。", spx: "標普 500 本益比（近 12 個月盈餘）來自 multpl.com，抓不到時用 Shiller 資料（股價 ÷ 盈餘）；2009 年盈餘崩跌時本益比一度上百，圖上截在 50。", btc: "比特幣沒有獲利、沒有本益比，這裡用 Mayer 倍數（價格 ÷ 200 日均線）代替；歷史上低於 0.8 常是低檔、高於 2.4 常是過熱。", ixic: "", dji: "", sox: "" }[m];
+    $("peNote").textContent = (note || "") + (bd ? "便宜／合理／昂貴＝" + bd.from.slice(0, 4) + " 年以來的第 20／50／80 百分位（" + bd.n + " 筆）。" : "") + "VIX 是美國標普 500 選擇權的恐慌指數（每月平均，右軸），台股也常跟著它動；月高點 ≥ 30 的月份畫成橘色。估值和 VIX 都只能當參考，不構成投資建議。";
   }
   function renderPEStock(s) {
     var P = $("pePanel"), pe = s && s.pe;
@@ -3402,8 +3606,8 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     $("pePrices").innerHTML = '<div class="top" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div class="small">目前 <b class="num" style="font-size:18px;color:var(--fg)">' + px.toFixed(2) + "</b>　本益比 <b class=\"num\">" + curPE.toFixed(1) + "</b> 倍　近四季 EPS <b class=\"num\">" + eps.toFixed(2) + '</b></div><span class="pezone ' + z[0] + '">' + z[1] + "</span></div>" +
       '<div class="perange" style="--a:' + at(cheap) + ";--b:" + at(exp) + '"><div class="trk"></div><div class="m" style="left:' + at(px) + '"></div><span class="lb" style="left:' + at(cheap) + '">便宜</span><span class="lb" style="left:' + at(fair) + '">合理</span><span class="lb" style="left:' + at(exp) + '">昂貴</span></div>' +
       '<div class="pebands"><div class="c"><span>便宜價</span><b>' + cheap.toFixed(1) + "</b><small>" + pe.low.toFixed(1) + ' 倍</small></div><div><span>合理價</span><b>' + fair.toFixed(1) + "</b><small>" + pe.mid.toFixed(1) + ' 倍</small></div><div class="e"><span>昂貴價</span><b>' + exp.toFixed(1) + "</b><small>" + pe.high.toFixed(1) + " 倍</small></div></div>";
-    peBandChart($("peStock"), ser.map(function (r) { var e = r[1] / r[2]; return { d: r[0], v: r[1], lo: e * pe.low, mid: e * pe.mid, hi: e * pe.high }; }), { fmt: function (x) { return x >= 100 || x === 0 ? Math.round(x) : x.toFixed(1); } });
-    $("peStockNote").textContent = "便宜／合理／昂貴價＝近四季 EPS × " + pe.from.slice(0, 4) + " 年以來這檔本益比的第 20／50／80 百分位。EPS 由證交所／櫃買中心公布的本益比反推，每月底一筆。股價未還原除權息，分割或減資前後的價格可能不連續。景氣循環股或獲利大變動時，本益比會失真。";
+    peBandChart($("peStock"), ser.map(function (r) { var e = r[1] / r[2]; return { d: r[0], v: r[1], lo: e * pe.low, mid: e * pe.mid, hi: e * pe.high }; }), { key: "s-" + s.code, vname: "股價", fmt: function (x) { return x >= 100 || x === 0 ? Math.round(x) : x.toFixed(1); } });
+    $("peStockNote").textContent = "便宜／合理／昂貴價＝近四季 EPS × " + pe.from.slice(0, 4) + " 年以來這檔本益比的第 20／50／80 百分位。EPS 由證交所／櫃買中心公布的本益比反推，每月底一筆。股價未還原除權息，分割或減資前後的價格可能不連續。景氣循環股或獲利大變動時，本益比會失真。圖表可以雙指縮放、單指拖曳，點兩下還原。";
   }
 
   /* ---------- Boot ---------- */
