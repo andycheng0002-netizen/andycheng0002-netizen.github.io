@@ -272,6 +272,15 @@ footer { font-size: 12.5px; color: var(--muted); max-width: 62ch; }
 .cat.tw { background: var(--up-soft); color: var(--up); }
 .cat.fx { background: var(--warn-bg); color: var(--warn-fg); }
 .cat.my { background: #2a2140; color: #b9a2ff; }
+.cat.nv { background: #1c2a10; color: #8ee04a; }
+.cat.qs { background: #2e1d0c; color: #ff9a3c; }
+.cat.ai { background: #10263a; color: #7cc4ff; }
+.news { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.news li { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.news li:last-child { border-bottom: none; }
+.news .t { grid-column: 1 / span 2; font-size: 14.5px; line-height: 1.45; }
+.news .t a { color: var(--fg); text-decoration: none; }
+.news .m { grid-column: 1 / span 2; font-size: 12px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
 .evdel { margin-left: 6px; font-size: 12px; color: var(--crit); background: none; border: 1px solid var(--line); border-radius: 6px; padding: 1px 8px; }
 .evform { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 10px; }
 .evform input { font: inherit; font-size: 16px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
@@ -717,7 +726,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     </div>
 
     <div id="panePE" class="view" hidden>
-      <div class="pechips" role="tablist" aria-label="市場">
+      <div class="pechips pem" role="tablist" aria-label="市場">
         <button role="tab" data-m="twse">上市</button>
         <button role="tab" data-m="otc">上櫃</button>
         <button role="tab" data-m="spx">標普500</button>
@@ -762,8 +771,26 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
           <div class="small muted" id="evMsg"></div>
         </form>
       </details>
+      <div class="pechips evchips" role="tablist" aria-label="事件類別">
+        <button role="tab" data-c="all">全部</button>
+        <button role="tab" data-c="nv">輝達／黃仁勳</button>
+        <button role="tab" data-c="qs">量子／資安</button>
+        <button role="tab" data-c="ai">AI 公司</button>
+        <button role="tab" data-c="mac">總經／台股</button>
+      </div>
       <div class="panel">
         <ul class="events" id="evList"></ul>
+      </div>
+      <div class="panel">
+        <div class="label" style="margin-bottom:6px">日期未定、長期追蹤</div>
+        <ul class="events" id="evLong"></ul>
+      </div>
+      <div class="panel" id="newsPanel">
+        <div class="row" style="justify-content:space-between;align-items:baseline;gap:8px">
+          <div class="label">相關新聞（自動追蹤近 14 天）</div><span class="small muted" id="newsAt"></span>
+        </div>
+        <ul class="news" id="newsList"></ul>
+        <div class="small muted">GitHub 大約每小時用 Google 新聞搜尋一次：輝達／黃仁勳；量子運算與比特幣、私鑰外洩、交易所被駭；Anthropic、OpenAI 的量子／加密論文、融資、IPO、政治獻金。點標題會開啟原文。新聞標題只是線索，請以原文和官方公告為準。</div>
       </div>
       <div class="panel small muted">美國數據公布時間是美東早上 8:30，台灣時間約晚上 9:30（美國夏令時間為 8:30）。FOMC 利率決議在會議第二天美東下午 2:00 公布，台灣時間是隔天凌晨 2:00～3:00。FOMC、CPI、非農 2026 年日期來自聯準會與美國勞工統計局官網；標「預估」的日期依往例推算，可能變動。</div>
     </div>
@@ -1901,23 +1928,34 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
 
   /* ---------- 事件行事曆 ---------- */
   var FIXED_EVENTS = [
-    // [date, name, category, note]
+    // [date, name, category, note]   category: nv 輝達、qs 量子／資安、ai AI 公司、us 美國總經、tw 台股、fx 期貨
     ["2026-11-06", "美國 10 月非農就業", "us", "台灣時間 21:30"],
     ["2026-11-10", "美國 10 月 CPI", "us", "台灣時間 21:30"],
-    ["2026-12-01", "黃仁勳赴美國眾議院中國特別委員會約談", "us", "逐字紀錄約談（不公開），12/2 輝達法務長接續。焦點是晶片流向中國，可能牽動輝達與台灣 AI 供應鏈"],
+    ["2026-11-23", "黃仁勳回任輝達執行長", "nv", "約 11 天前因個人事務與晶片走私疑慮卸任，董事會改口讓他回任；輝達當天大漲約 31%"],
+    ["2026-12-01", "黃仁勳赴美國眾議院約談（不公開）", "nv", "眾議院中國特別委員會等，焦點是晶片流向中國；12/2 輝達法務長接續"],
+    ["2026-12-03", "黃仁勳參議院銀行委員會公開聽證", "nv", "承認裝有輝達晶片的電腦遭走私到中國；輝達宣布新設法遵長與晶片位置驗證。可能牽動台積電與 AI 供應鏈"],
+    ["2026-12-03", "NSA／CISA 呼籲加快後量子遷移", "qs", "同時 Anthropic 發表晶格問題理論研究，比特幣單日跌逾 12%；官方稱沒有立即威脅、也沒有幣被盜"],
+    ["2026-12-04", "比特幣核心開發者承諾提出後量子方案", "qs", "9 位開發者承諾 2027 年 1 月底前提出正式提案"],
     ["2026-12-04", "美國 11 月非農就業", "us", "台灣時間 21:30"],
+    ["2026-12-05", "輝達延後向 SEC 提交季報", "nv", "聽證會後宣布延後，新的申報日期未公布"],
     ["2026-12-09", "FOMC 利率決議（含經濟預測）", "us", "台灣時間 12/10 凌晨 3:00"],
     ["2026-12-10", "美國 11 月 CPI", "us", "台灣時間 21:30"],
+    ["2027-01-06", "CES 2027 開幕（拉斯維加斯，1/6–1/9）", "nv", "輝達有 CES Foundry 活動；黃仁勳是否主題演講截至 12 月初尚未公布"],
     ["2027-01-08", "美國 12 月非農就業（預估）", "us", "台灣時間 21:30"],
     ["2027-01-13", "美國 12 月 CPI", "us", "台灣時間 21:30"],
     ["2027-01-14", "台積電法說會（預估）", "tw", "公布第四季財報與全年展望"],
+    ["2027-01-25", "黃仁勳可能來台（預估，日期未定）", "nv", "業界估 1 月底、農曆年（2/6）前參加輝達台灣尾牙與供應鏈餐敘"],
     ["2027-01-27", "FOMC 利率決議", "us", "台灣時間 1/28 凌晨 3:00"],
+    ["2027-01-31", "比特幣後量子提案期限（開發者自訂）", "qs", "提案之後仍要經過社群共識，啟用時間未定"],
     ["2027-02-05", "美國 1 月非農就業（預估）", "us", "台灣時間 21:30"],
     ["2027-02-11", "美國 1 月 CPI", "us", "台灣時間 21:30"],
+    ["2027-02-24", "輝達第四季財報（預估，未確認）", "nv", "美股盤後公布，台灣時間約 2/25 清晨；常造成 AI 股大波動"],
     ["2027-03-05", "美國 2 月非農就業（預估）", "us", "台灣時間 21:30"],
     ["2027-03-10", "美國 2 月 CPI", "us", "台灣時間 20:30（美國夏令時間）"],
+    ["2027-03-15", "輝達 GTC 2027（聖荷西，3/15–3/18）", "nv", "黃仁勳主題演講，通常發表新一代 GPU 與路線圖"],
     ["2027-03-17", "FOMC 利率決議（含經濟預測）", "us", "台灣時間 3/18 凌晨 2:00"],
     ["2027-04-02", "美國 3 月非農就業（預估）", "us", "台灣時間 20:30"],
+    ["2027-04-05", "RSAC 2027 資安大會（舊金山，4/5–4/8）", "qs", "全球最大資安展，後量子密碼與 AI 資安是重點"],
     ["2027-04-13", "美國 3 月 CPI", "us", "台灣時間 20:30"],
     ["2027-04-15", "台積電法說會（預估）", "tw", "公布第一季財報"],
     ["2027-04-28", "FOMC 利率決議", "us", "台灣時間 4/29 凌晨 2:00"],
@@ -1930,6 +1968,16 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     ["2027-07-14", "美國 6 月 CPI", "us", "台灣時間 20:30"],
     ["2027-07-15", "台積電法說會（預估）", "tw", "公布第二季財報"],
     ["2027-07-28", "FOMC 利率決議", "us", "台灣時間 7/29 凌晨 2:00"]
+  ];
+  // 日期未定、需要長期追蹤的事件：[時間描述, 名稱, 類別, 說明]
+  var LONG_EVENTS = [
+    ["未公布", "輝達季報（10-Q）延後申報的新日期", "nv", "延後申報常被市場解讀為內控或法遵疑慮，公布日期時可能有波動"],
+    ["2027 上半年（預估）", "OpenAI 首次公開發行（IPO）", "ai", "2026 年 6 月已遞件，延到 2027 上半年；同時 200 億美元募資進度不順、期限延長"],
+    ["已上市（2026/11）", "Anthropic 上市後股價與鎖定期", "ai", "2026 年 11 月上市，募資超過 1,000 億美元；鎖定期到期日未公布，到期前後可能有賣壓"],
+    ["持續", "AI 公司政治獻金與遊說", "ai", "OpenAI、Anthropic 相關的政治行動委員會在 2026 期中選舉投入數千萬美元；法規走向會影響 AI 股"],
+    ["2027 年 5 月底–6 月初（預估）", "Computex 2027（台北）", "nv", "黃仁勳第二個可能來台時間"],
+    ["2030 年", "美國 NIST：RSA／橢圓曲線加密開始淘汰", "qs", "2035 年全面禁用；比特幣簽章用的就是橢圓曲線，需要在此之前完成後量子升級"],
+    ["2030 年代初（多數估計）", "量子電腦可能破解比特幣私鑰（Q-Day）", "qs", "目前約 96 個邏輯量子位元，估計需要約 1,200 個；IBM 路線圖 2030 年代初到 1,000 個"]
   ];
   function genEvents(from, to) {
     var out = FIXED_EVENTS.slice().concat(myEvents().map(function (e) { return [e[0], e[1], "my", e[2] || "自己新增", e[3]]; }));
@@ -1950,18 +1998,46 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
   }
   function renderEvents() {
     var today = todayTPE();
-    var from = new Date(Date.parse(today) - 7 * 86400000).toISOString().slice(0, 10);
+    var from = new Date(Date.parse(today) - 21 * 86400000).toISOString().slice(0, 10);
+    var fc = EVC.c;
+    document.querySelectorAll(".evchips button").forEach(function (b) { b.setAttribute("aria-selected", b.getAttribute("data-c") === fc); });
+    function pass(c) { return fc === "all" || c === "my" || (fc === "mac" ? ["us", "tw", "fx"].indexOf(c) >= 0 : c === fc); }
     var to = new Date(Date.parse(today) + 120 * 86400000).toISOString().slice(0, 10);
     var wk = "日一二三四五六", lastM = "", html = "";
-    var CAT = { us: "美國", tw: "台灣", fx: "期貨", my: "自訂" };
-    genEvents(from, to).forEach(function (e) {
+    var CAT = EV_CAT;
+    genEvents(from, to).filter(function (e) { return pass(e[2]); }).forEach(function (e) {
       var mo = e[0].slice(0, 7);
       if (mo !== lastM) { html += '<li class="mhead" style="display:block;border:none;padding-bottom:0">' + mo.slice(0, 4) + " 年 " + (+mo.slice(5)) + " 月</li>"; lastM = mo; }
       var dd = new Date(e[0] + "T00:00:00Z"), diff = Math.round((Date.parse(e[0]) - Date.parse(today)) / 86400000);
       var when = diff === 0 ? "今天" : diff > 0 ? diff + " 天後" : "已過";
       html += '<li class="' + (diff < 0 ? "past" : "") + '"><span class="dt">' + e[0].slice(5).replace("-", "/") + "<span>週" + wk[dd.getUTCDay()] + "・" + when + '</span></span><span class="nm">' + esc(e[1]) + '</span><span class="cat ' + e[2] + '">' + CAT[e[2]] + '</span><span class="nt">' + esc(e[3]) + (e[2] === "my" ? ' <button type="button" class="evdel" data-id="' + esc(e[4]) + '">刪除</button>' : "") + "</span></li>";
     });
-    $("evList").innerHTML = html;
+    $("evList").innerHTML = html || '<li class="muted" style="display:block">這段期間沒有這類事件</li>';
+    $("evLong").innerHTML = LONG_EVENTS.filter(function (e) { return pass(e[2]); }).map(function (e) {
+      return '<li><span class="dt" style="font-size:12px;white-space:normal">' + esc(e[0]) + '</span><span class="nm">' + esc(e[1]) + '</span><span class="cat ' + e[2] + '">' + EV_CAT[e[2]] + '</span><span class="nt">' + esc(e[3]) + "</span></li>";
+    }).join("") || '<li class="muted" style="display:block">沒有</li>';
+    renderNews();
+  }
+  var EV_CAT = { us: "美國", tw: "台灣", fx: "期貨", my: "自訂", nv: "輝達", qs: "量子資安", ai: "AI 公司" };
+  var EVC = { c: ["all", "nv", "qs", "ai", "mac"].indexOf(LS.get("beat0050.evc")) >= 0 ? LS.get("beat0050.evc") : "all", news: null };
+  document.querySelectorAll(".evchips button").forEach(function (b) {
+    b.addEventListener("click", function () { EVC.c = b.getAttribute("data-c"); LS.set("beat0050.evc", EVC.c); renderEvents(); });
+  });
+  function renderNews() {
+    if (!EVC.news) {
+      if (!EVC.loading) { EVC.loading = true; getJSON("data/news.json?t=" + Date.now()).then(function (j) { EVC.news = j || {}; renderNews(); }); }
+      return;
+    }
+    var j = EVC.news, t = j.t || {}, fc = EVC.c, rows = [];
+    Object.keys(t).forEach(function (k) { if (fc === "all" || fc === k) t[k].forEach(function (r) { rows.push([r[0], r[1], r[2], r[3], k]); }); });
+    var seen = {};
+    rows = rows.sort(function (a, b) { return a[0] < b[0] ? 1 : -1; }).filter(function (r) { var k = r[1].slice(0, 24); if (seen[k]) return false; seen[k] = 1; return true; }).slice(0, 40);
+    $("newsPanel").hidden = fc === "mac";
+    $("newsAt").textContent = j.at ? "更新 " + j.at.slice(5, 16).replace("T", " ") : "";
+    $("newsList").innerHTML = rows.length ? rows.map(function (r) {
+      var u = /^https:\/\//.test(r[3]) ? r[3] : "";
+      return '<li><span class="t">' + (u ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(r[1]) + "</a>" : esc(r[1])) + '</span><span class="m"><span class="cat ' + r[4] + '">' + EV_CAT[r[4]] + "</span>" + esc(r[0].slice(5).replace("-", "/")) + "・" + esc(r[2] || "") + "</span></li>";
+    }).join("") : '<li class="muted" style="display:block">還沒有新聞資料。GitHub 下一次更新完成後就會出現。</li>';
   }
   function myEvents() { try { return JSON.parse(LS.get("beat0050.myev") || "[]"); } catch (e) { return []; } }
   function saveMyEvents(a) { LS.set("beat0050.myev", JSON.stringify(a)); }
@@ -3484,11 +3560,11 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
   function peBandChart(svg, rows, opt) { zchart(svg, Object.assign({ rows: rows, key: svg.id }, opt || {})); }
 
   function setPEPane() {
-    document.querySelectorAll(".pechips button").forEach(function (b) { b.setAttribute("aria-selected", b.getAttribute("data-m") === PE.m); });
+    document.querySelectorAll(".pem button").forEach(function (b) { b.setAttribute("aria-selected", b.getAttribute("data-m") === PE.m); });
     if (PE.d && PE.v) return renderPE();
     Promise.all([getJSON("data/pe_market.json?t=" + Date.now()), getJSON("data/valuation.json?t=" + Date.now())]).then(function (a) { PE.d = a[0] || {}; PE.v = a[1] || {}; renderPE(); });
   }
-  document.querySelectorAll(".pechips button").forEach(function (b) {
+  document.querySelectorAll(".pem button").forEach(function (b) {
     b.addEventListener("click", function () { PE.m = b.getAttribute("data-m"); LS.set("beat0050.pem", PE.m); setPEPane(); });
   });
   $("peVix").addEventListener("change", function () { LS.set("beat0050.pevix", this.checked ? "1" : "0"); renderPE(); });
