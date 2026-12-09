@@ -1983,6 +1983,115 @@ def pe_for_stocks(stocks):
             continue
         s["pe"] = {"s": ser, "low": pct_of(xs, PE_LOW), "mid": pct_of(xs, PE_MID), "high": pct_of(xs, PE_HIGH), "n": len(xs), "from": cut}
 
+# ================= 估值與恐慌：美股本益比、比特幣、VIX =================
+VAL_SYMS = {  # key: (Yahoo 代號, 名稱)
+    "spx": ("%5EGSPC", "標普 500"), "ixic": ("%5EIXIC", "那斯達克"), "dji": ("%5EDJI", "道瓊"),
+    "sox": ("%5ESOX", "費半"), "btc": ("BTC-USD", "比特幣"), "vix": ("%5EVIX", "VIX"),
+}
+
+
+def yahoo_daily(ysym, start=631152000):
+    """Yahoo 日線 → [(日期, 收盤)]（1990 年起）"""
+    for host in ("query1", "query2"):
+        url = f"https://{host}.finance.yahoo.com/v8/finance/chart/{ysym}?interval=1d&period1={start}&period2={int(time.time())}&includePrePost=false"
+        j = get_json(url, tries=3)
+        try:
+            r = j["chart"]["result"][0]
+            out = []
+            for t, c in zip(r["timestamp"], r["indicators"]["quote"][0]["close"]):
+                if c:
+                    d = dt.datetime.fromtimestamp(t, dt.timezone(dt.timedelta(hours=-5))).date().isoformat()
+                    out.append((d, round(c, 4)))
+            if len(out) > 300:
+                return out
+        except Exception:
+            pass
+        time.sleep(PAUSE)
+    return []
+
+
+def parse_multpl(html):
+    """multpl.com 月表格 → {YYYY-MM: 數值}"""
+    out = {}
+    mon = {m: i + 1 for i, m in enumerate(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"])}
+    for m in re.finditer(r"<td[^>]*>\s*([A-Z][a-z]{2})\s+\d{1,2},\s+(\d{4})\s*</td>\s*<td[^>]*>(.*?)</td>", html, re.S):
+        v = re.sub(r"<[^>]+>|&[#\w]+;", " ", m.group(3))
+        n_ = re.search(r"-?\d+(\.\d+)?", v)
+        if m.group(1) in mon and n_:
+            out[f"{m.group(2)}-{mon[m.group(1)]:02d}"] = float(n_.group(0))
+    return out
+
+
+def spx_pe_history():
+    """標普 500 本益比（月）：multpl.com，抓不到就用 GitHub 上的 Shiller 資料（股價 ÷ 盈餘）。"""
+    src, out = [], {}
+    raw = get_bytes("https://www.multpl.com/s-p-500-pe-ratio/table/by-month", tries=2)
+    if raw:
+        out = parse_multpl(raw.decode("utf-8", "ignore"))
+        if len(out) > 100:
+            src.append("multpl")
+    if len(out) < 100:
+        raw = get_bytes("https://raw.githubusercontent.com/datasets/s-and-p-500/main/data/data.csv", tries=2)
+        if raw:
+            lines = raw.decode("utf-8", "ignore").splitlines()
+            h = [x.strip() for x in lines[0].split(",")]
+            ip, ie = (h.index("SP500") if "SP500" in h else 1), (h.index("Earnings") if "Earnings" in h else 3)
+            for line in lines[1:]:
+                p_ = line.split(",")
+                if len(p_) > max(ip, ie) and num(p_[ip]) and num(p_[ie]):
+                    out[p_[0][:7]] = round(num(p_[ip]) / num(p_[ie]), 2)
+            if out:
+                src.append("Shiller")
+    return {k: v for k, v in out.items() if k >= "1990-01"}, src
+
+
+def update_valuation():
+    path = os.path.join(DATA, "valuation.json")
+    old = {}
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as fh:
+            old = json.load(fh)
+    today = dt.datetime.now(TPE).date().isoformat()
+    if old.get("checked") == today and all(old.get("px", {}).get(k) for k in VAL_SYMS if k != "vix") and old.get("vix"):
+        print("估值資料：今天已更新過", flush=True)
+        return
+    px, log = dict(old.get("px", {})), []
+    vix, mayer = old.get("vix", []), old.get("btc_mayer", [])
+    for key, (ysym, name) in VAL_SYMS.items():
+        rows = yahoo_daily(ysym, 1262304000 if key == "btc" else 631152000)
+        time.sleep(PAUSE)
+        if not rows:
+            log.append(f"{name} 抓不到")
+            continue
+        if key == "vix":
+            mon = {}
+            for d, c in rows:
+                mon.setdefault(d[:7], []).append(c)
+            vix = [[k, round(sum(v) / len(v), 2), round(max(v), 2), round(v[-1], 2)] for k, v in sorted(mon.items())]
+            vix.append(["now", rows[-1][0], rows[-1][1]])
+        else:
+            mon = {}
+            for d, c in rows:
+                mon[d[:7]] = c
+            px[key] = [[k, round(v, 2)] for k, v in sorted(mon.items())]
+            if key == "btc":   # Mayer 倍數：價格 ÷ 200 日均線（比特幣沒有獲利，用這個當估值）
+                closes = [c for _, c in rows]
+                mm, s = {}, sum(closes[:200])
+                for i in range(200, len(rows)):
+                    s += closes[i] - closes[i - 200]
+                    mm[rows[i][0][:7]] = round(closes[i] / (s / 200), 3)
+                mayer = [[k, v] for k, v in sorted(mm.items())]
+        log.append(f"{name} {len(rows)} 天")
+    pe, src = spx_pe_history()
+    spx_pe = [[k, v] for k, v in sorted(pe.items())] if pe else old.get("spx_pe", [])
+    log.append(f"標普本益比 {len(spx_pe)} 個月（{'、'.join(src) or '沿用舊資料'}）")
+    complete = all(px.get(k) for k in VAL_SYMS if k != "vix") and vix and spx_pe
+    out = {"checked": today if complete else None, "updated": dt.datetime.now(TPE).strftime("%Y-%m-%d %H:%M"),
+           "vix": vix, "px": px, "spx_pe": spx_pe, "btc_mayer": mayer}
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(out, fh, ensure_ascii=False, separators=(",", ":"))
+    print("估值資料：" + "；".join(log), flush=True)
+
 
 def main():
     os.makedirs(DATA, exist_ok=True)
@@ -2000,6 +2109,10 @@ def main():
             update_us_margin(closes)
         except Exception as e:
             print(f"美股融資略過：{e}", flush=True)
+        try:
+            update_valuation()
+        except Exception as e:
+            print(f"估值資料略過：{e}", flush=True)
         return
     backfill = 0
     if "--backfill" in sys.argv:
@@ -2026,7 +2139,7 @@ def main():
     last_trade = dt.date.fromisoformat(max(closes)) if closes else None
     for step in (lambda: build_contrib(closes, update_shares()), lambda: update_futures(today, last_trade),
                  lambda: update_monthly(sorted(closes), today), lambda: update_us_margin(closes),
-                 lambda: update_pe(closes, today)):
+                 lambda: update_pe(closes, today), update_valuation):
         try:
             step()
         except Exception as e:  # 單一功能失敗不影響其他資料
