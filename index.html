@@ -278,10 +278,33 @@ footer { font-size: 12.5px; color: var(--muted); max-width: 62ch; }
 .evform button { font: inherit; font-weight: 700; color: #00131f; background: var(--accent); border: none; border-radius: 10px; padding: 10px; }
 .mhead { font-size: 13px; font-weight: 700; color: var(--muted); letter-spacing: .06em; padding-top: 12px; }
 .seg3 { grid-template-columns: repeat(3, 1fr); }
-.seg4 { grid-template-columns: repeat(4, 1fr); }
-.seg4 button { padding: 8px 2px; font-size: 14px; }
+.seg4 { grid-template-columns: repeat(5, 1fr); }
+.seg4 button { padding: 8px 1px; font-size: 13.5px; }
 .seg.mini { grid-template-columns: auto auto; padding: 2px; border-radius: 9px; }
 .seg.mini button { padding: 4px 10px; font-size: 13px; }
+.seg.mini.peix { grid-template-columns: 1fr 1fr; align-self: flex-start; }
+.pehero { border-radius: 16px; padding: 16px; border: 1px solid var(--line); background: var(--surface); display: flex; flex-direction: column; gap: 10px; }
+.pehero .top { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.pehero .big { font-family: var(--font-num); font-size: 40px; font-weight: 500; line-height: 1; }
+.pehero .big small { font-size: 15px; color: var(--muted); margin-left: 4px; }
+.pezone { font-weight: 800; font-size: 15px; padding: 5px 14px; border-radius: 999px; }
+.pezone.cheap { background: var(--down-soft); color: var(--down); box-shadow: inset 0 0 0 1px rgba(34,201,138,.5); }
+.pezone.fair { background: var(--surface-2); color: var(--fg); box-shadow: inset 0 0 0 1px #3a404c; }
+.pezone.rich { background: var(--warn-bg); color: var(--warn-fg); box-shadow: inset 0 0 0 1px rgba(242,193,78,.5); }
+.pezone.exp { background: var(--up-soft); color: var(--up); box-shadow: inset 0 0 0 1px rgba(255,79,94,.55); }
+.perange { position: relative; height: 34px; margin: 4px 4px 0; }
+.perange .trk { position: absolute; left: 0; right: 0; top: 10px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--down) 0 var(--a), #3a404c var(--a) var(--b), var(--up) var(--b) 100%); opacity: .85; }
+.perange .m { position: absolute; top: 4px; width: 4px; height: 20px; border-radius: 2px; background: #fff; transform: translateX(-2px); box-shadow: 0 0 0 3px var(--surface); }
+.perange .lb { position: absolute; top: 22px; font-size: 10.5px; color: var(--muted); font-family: var(--font-num); transform: translateX(-50%); white-space: nowrap; }
+.pebands { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pebands div { background: var(--bg); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.pebands span { font-size: 11.5px; color: var(--muted); }
+.pebands b { font-family: var(--font-num); font-weight: 500; font-size: 17px; }
+.pebands small { font-family: var(--font-num); font-size: 11px; color: var(--muted); }
+.pebands .c b { color: var(--down); } .pebands .e b { color: var(--up); }
+.pelg i.dash { width: 14px; height: 0; border-top: 2px dashed var(--c); background: none !important; border-radius: 0; }
+.pestock { display: flex; flex-direction: column; gap: 8px; }
+.peprices { display: flex; flex-direction: column; gap: 8px; }
 .ushero { position: relative; overflow: hidden; border-radius: 16px; padding: 18px 16px 16px; border: 1px solid #3a2030;
   background: radial-gradient(120% 90% at 100% 0%, #2a1020 0%, rgba(42,16,32,0) 60%), var(--surface); display: flex; flex-direction: column; gap: 6px; }
 .usbig { display: flex; align-items: baseline; gap: 6px; }
@@ -503,6 +526,14 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
         <div class="small muted" id="obNote">富果即時，每 10 秒更新。</div>
       </div>
 
+      <div class="panel pestock" id="pePanel" hidden>
+        <div class="label">本益比河流圖（便宜價／合理價／昂貴價）</div>
+        <div class="peprices" id="pePrices"></div>
+        <svg class="chart" id="peStock" viewBox="0 0 420 240" role="img" aria-label="股價與便宜價、合理價、昂貴價走勢"></svg>
+        <div class="legend pelg"><span><i style="background:var(--accent)"></i>股價</span><span><i class="dash" style="--c:var(--up)"></i>昂貴價</span><span><i class="dash" style="--c:#fff"></i>合理價</span><span><i class="dash" style="--c:var(--down)"></i>便宜價</span></div>
+        <div class="small muted" id="peStockNote"></div>
+      </div>
+
       <div class="signal" id="sigCard">
         <div class="call" id="sigCall"></div>
         <div class="meta">
@@ -566,6 +597,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
       <button role="tab" id="mtMargin" aria-selected="true">維持率</button>
       <button role="tab" id="mtCrash" aria-selected="false">大跌比較</button>
       <button role="tab" id="mtUS" aria-selected="false">美股融資</button>
+      <button role="tab" id="mtPE" aria-selected="false">本益比</button>
       <button role="tab" id="mtEvents" aria-selected="false">行事曆</button>
     </div>
     <div class="empty panel" id="mkEmpty" hidden></div>
@@ -668,6 +700,30 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
         <div class="small muted">兩條線都用對數刻度、以 1997 年 1 月為 100。色塊是 4 次融資暴增的期間。</div>
       </div>
       <div class="panel small muted" id="usNote">融資餘額：FINRA 每月公布客戶融資借款（Debit Balances in Customers' Securities Margin Accounts），大約晚 3 週才公布上個月的數字。美股指數（標普 500、道瓊、費城半導體）：Yahoo Finance 月收盤，抓不到時改用 Stooq、FRED。暴增期依 The Motley Fool 分析師 Sean Williams 整理的 4 次「短期增加 65% 以上」，漲跌幅用實際資料重新計算。過去 3 次暴增後都出現空頭，但次數很少，不代表這次一定重演，也無法用來抓準時間點。</div>
+    </div>
+
+    <div id="panePE" class="view" hidden>
+      <div class="seg mini peix" role="tablist" aria-label="市場">
+        <button role="tab" data-m="twse" aria-selected="true">上市（加權）</button>
+        <button role="tab" data-m="otc" aria-selected="false">上櫃（櫃買）</button>
+      </div>
+      <div class="pehero" id="peHero"></div>
+      <div class="panel">
+        <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px">
+          <div class="label">本益比歷史走勢</div>
+          <div class="legend pelg"><span><i style="background:var(--accent)"></i>本益比</span><span><i class="dash" style="--c:var(--up)"></i>昂貴</span><span><i class="dash" style="--c:#fff"></i>合理</span><span><i class="dash" style="--c:var(--down)"></i>便宜</span></div>
+        </div>
+        <svg class="chart" id="peChart" viewBox="0 0 420 240" role="img" aria-label="本益比歷史走勢與便宜、合理、昂貴線"></svg>
+      </div>
+      <div class="panel" id="peIdxPanel">
+        <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px">
+          <div class="label">加權指數 vs 便宜／合理／昂貴指數</div>
+          <div class="legend pelg"><span><i style="background:var(--accent)"></i>加權指數</span><span><i class="dash" style="--c:var(--up)"></i>昂貴</span><span><i class="dash" style="--c:#fff"></i>合理</span><span><i class="dash" style="--c:var(--down)"></i>便宜</span></div>
+        </div>
+        <svg class="chart" id="peIdx" viewBox="0 0 420 240" role="img" aria-label="加權指數與本益比河流圖"></svg>
+        <div class="small muted">便宜／合理／昂貴指數＝當時的大盤獲利 × 便宜／合理／昂貴本益比。指數在紅線之上代表比歷史昂貴，在綠線之下代表比歷史便宜。</div>
+      </div>
+      <div class="panel small muted" id="peNote"></div>
     </div>
 
     <div id="paneEvents" class="view" hidden>
@@ -1010,7 +1066,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
       .then(function (r) { if (!r.ok) throw new Error("讀不到 " + code + " 的資料，請稍後再試。"); return r.json(); })
       .then(function (j) {
         var s = {
-          code: j.code, name: j.name, k: j.k || [], bx: j.bx || null,
+          code: j.code, name: j.name, k: j.k || [], bx: j.bx || null, pe: j.pe || null,
           pr: j.p.map(function (x) { return { d: x[0], c: x[1] }; }),
           ir: j.i.map(function (x) { return { d: x[0], f: x[1], t: x[2], dl: x[3], tot: x[4] }; })
         };
@@ -1153,6 +1209,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     renderPriceChart(pr);
     renderInst(ir);
     renderBxStock(s);
+    renderPEStock(s);
     renderLive();
     loadLive();
     if (FG.key) { fgQuote(s.code).then(function () { renderLive(); fgTick(s.code); }); OB.page = 0; OB.more = true; if (OB.tab === "t") fgTrades(s.code); }
@@ -1904,6 +1961,9 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     $("mtEvents").setAttribute("aria-selected", p === "events");
     $("mtUS").setAttribute("aria-selected", p === "us");
     $("paneUS").hidden = p !== "us";
+    $("mtPE").setAttribute("aria-selected", p === "pe");
+    $("panePE").hidden = p !== "pe";
+    if (p === "pe") setPEPane();
     if (p === "us") loadUS();
     $("paneMargin").hidden = p !== "margin" || !MK.okMargin;
     $("paneCrash").hidden = p !== "crash" || !MK.okCrash;
@@ -1924,6 +1984,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
   }
   $("mtMargin").addEventListener("click", function () { setMarketPane("margin"); });
   $("mtCrash").addEventListener("click", function () { setMarketPane("crash"); });
+  $("mtPE").addEventListener("click", function () { setMarketPane("pe"); });
   $("mtEvents").addEventListener("click", function () { setMarketPane("events"); });
   $("mtUS").addEventListener("click", function () { setMarketPane("us"); });
   document.querySelectorAll(".usix button").forEach(function (b) {
@@ -3244,6 +3305,106 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     if (CB.live && CB.live.stocks && CB.live.stocks.length && !CB.live.fg) return;
     fgContrib();
   }, 60000);
+
+
+  /* ---------- 本益比：大盤／櫃買／個股 ---------- */
+  var PE = { d: null, m: LS.get("beat0050.pem") === "otc" ? "otc" : "twse" };
+  function peZone(v, lo, mid, hi) {
+    if (v == null) return ["", "—"];
+    return v <= lo ? ["cheap", "便宜區"] : v <= mid ? ["fair", "合理偏低"] : v <= hi ? ["rich", "合理偏高"] : ["exp", "昂貴區"];
+  }
+  function peBandChart(svg, rows, opt) {
+    // rows: [{d, v, lo, mid, hi}]；opt: {fmt}
+    if (rows.length < 2) { svg.innerHTML = '<text x="210" y="120" text-anchor="middle" fill="var(--muted)" font-size="13">資料還不夠</text>'; return; }
+    var W = 420, H = 240, L = 44, R = 50, T = 10, B = 24, n = rows.length;
+    var vals = []; rows.forEach(function (r) { [r.v, r.lo, r.mid, r.hi].forEach(function (x) { if (x != null) vals.push(x); }); });
+    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals), pad = (hi - lo) * 0.06 || 1;
+    lo -= pad; hi += pad;
+    var st = niceStep(hi - lo, 5), y0 = Math.floor(lo / st) * st, y1 = Math.ceil(hi / st) * st;
+    function X(i) { return L + (W - L - R) * i / (n - 1); }
+    function Y(v) { return T + (H - T - B) * (1 - (v - y0) / (y1 - y0)); }
+    var g = "";
+    for (var v = y0; v <= y1 + 1e-9; v += st) {
+      g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="var(--line)"/>';
+      g += '<text x="' + (L - 5) + '" y="' + (Y(v) + 4) + '" text-anchor="end" font-size="10.5" fill="var(--muted)" ' + MONO + ">" + (opt.fmt ? opt.fmt(v) : Math.round(v)) + "</text>";
+    }
+    var lastY = "";
+    rows.forEach(function (r, i) {
+      var y = r.d.slice(0, 4);
+      if (y !== lastY && (i === 0 || r.d.slice(5, 7) <= "02")) { if (i > 0 && (+y) % (n > 80 ? 2 : 1) === 0) g += '<text x="' + X(i) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="10.5" fill="var(--muted)" ' + MONO + ">" + y + "</text>"; lastY = y; }
+    });
+    function path(k) { var d = "", on = false; rows.forEach(function (r, i) { if (r[k] == null) { on = false; return; } d += (on ? "L" : "M") + X(i).toFixed(1) + " " + Y(r[k]).toFixed(1); on = true; }); return d; }
+    // 昂貴以上、便宜以下的淡色區塊
+    var upA = "", dnA = "";
+    rows.forEach(function (r, i) { upA += (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(r.hi).toFixed(1); dnA += (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(r.lo).toFixed(1); });
+    g += '<path d="' + upA + "L" + X(n - 1) + " " + T + "L" + X(0) + " " + T + 'Z" fill="var(--up)" opacity=".07"/>';
+    g += '<path d="' + dnA + "L" + X(n - 1) + " " + (H - B) + "L" + X(0) + " " + (H - B) + 'Z" fill="var(--down)" opacity=".08"/>';
+    [["hi", "var(--up)", "昂貴"], ["mid", "#fff", "合理"], ["lo", "var(--down)", "便宜"]].forEach(function (k) {
+      g += '<path d="' + path(k[0]) + '" fill="none" stroke="' + k[1] + '" stroke-width="1.3" stroke-dasharray="5 4" opacity=".9"/>';
+      var lv = rows[n - 1][k[0]];
+      if (lv != null) g += '<text x="' + (W - R + 4) + '" y="' + (Y(lv) + 4) + '" font-size="10.5" fill="' + k[1] + '" ' + MONO + ">" + (opt.fmt ? opt.fmt(lv) : Math.round(lv)) + "</text>";
+    });
+    g += '<path d="' + path("v") + '" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>';
+    var lr = rows[n - 1];
+    g += '<circle cx="' + X(n - 1) + '" cy="' + Y(lr.v) + '" r="3.5" fill="var(--accent)"/>';
+    svg.innerHTML = g;
+  }
+  function setPEPane() {
+    document.querySelectorAll(".peix button").forEach(function (b) { b.setAttribute("aria-selected", b.getAttribute("data-m") === PE.m); });
+    if (PE.d) return renderPE();
+    getJSON("data/pe_market.json?t=" + Date.now()).then(function (j) { PE.d = j || {}; renderPE(); });
+  }
+  document.querySelectorAll(".peix button").forEach(function (b) {
+    b.addEventListener("click", function () { PE.m = b.getAttribute("data-m"); LS.set("beat0050.pem", PE.m); setPEPane(); });
+  });
+  function renderPE() {
+    var j = PE.d || {}, ser = j[PE.m] || [], bd = PE.m === "twse" ? j.bt : j.bo, nm = PE.m === "twse" ? "上市（加權指數）" : "上櫃（櫃買）";
+    if (!ser.length || !bd) {
+      $("peHero").innerHTML = '<div class="muted">還沒有本益比資料。GitHub 第一次會補抓 2016 年以來每個月底的本益比（大約 30–40 分鐘），跑完後就會出現。</div>';
+      $("peChart").innerHTML = ""; $("peIdx").innerHTML = ""; $("peIdxPanel").hidden = true; $("peNote").textContent = ""; return;
+    }
+    var last = ser[ser.length - 1], v = last[1], z = peZone(v, bd.low, bd.mid, bd.high);
+    var span = bd.max - bd.min || 1;
+    function at(x) { return Math.max(0, Math.min(100, (x - bd.min) / span * 100)).toFixed(1) + "%"; }
+    $("peHero").innerHTML = '<div class="label">' + nm + " 整體本益比・" + last[0].replace(/-/g, "/") + "</div>" +
+      '<div class="top"><div class="big">' + v.toFixed(1) + '<small>倍</small></div><span class="pezone ' + z[0] + '">' + z[1] + "</span></div>" +
+      '<div class="perange" style="--a:' + at(bd.low) + ";--b:" + at(bd.high) + '"><div class="trk"></div><div class="m" style="left:' + at(v) + '"></div>' +
+      '<span class="lb" style="left:0;transform:none">' + bd.min.toFixed(1) + '</span><span class="lb" style="left:' + at(bd.low) + '">便宜 ' + bd.low.toFixed(1) + '</span><span class="lb" style="left:' + at(bd.high) + '">昂貴 ' + bd.high.toFixed(1) + '</span><span class="lb" style="right:0;left:auto;transform:none">' + bd.max.toFixed(1) + "</span></div>" +
+      '<div class="pebands"><div class="c"><span>便宜本益比</span><b>' + bd.low.toFixed(1) + '</b></div><div><span>合理本益比</span><b>' + bd.mid.toFixed(1) + '</b></div><div class="e"><span>昂貴本益比</span><b>' + bd.high.toFixed(1) + "</b></div></div>";
+    peBandChart($("peChart"), ser.map(function (r) { return { d: r[0], v: r[1], lo: bd.low, mid: bd.mid, hi: bd.high }; }), { fmt: function (x) { return x.toFixed(0); } });
+    var withIx = PE.m === "twse" ? ser.filter(function (r) { return r[2]; }) : [];
+    $("peIdxPanel").hidden = !withIx.length;
+    if (withIx.length) {
+      var rows = withIx.map(function (r) { var e = r[2] / r[1]; return { d: r[0], v: r[2], lo: e * bd.low, mid: e * bd.mid, hi: e * bd.high }; });
+      peBandChart($("peIdx"), rows, { fmt: function (x) { return x >= 10000 ? Math.round(x / 1000) + "k" : Math.round(x); } });
+      var lr = rows[rows.length - 1];
+      $("peHero").innerHTML += '<div class="small">換算成加權指數：便宜 <b class="down num">' + Math.round(lr.lo).toLocaleString() + "</b>、合理 <b class=\"num\">" + Math.round(lr.mid).toLocaleString() + "</b>、昂貴 <b class=\"up num\">" + Math.round(lr.hi).toLocaleString() + "</b>（目前 " + Math.round(lr.v).toLocaleString() + "）</div>";
+    }
+    $("peNote").textContent = "整體本益比＝所有有獲利公司的總市值 ÷ 總獲利（近四季），和證交所公布的算法相同，虧損公司不列入；" + (PE.m === "otc" && j.otc_weight === "median" ? "上櫃目前抓不到股數，暫用本益比中位數；" : "") +
+      "每月底取一筆，加上最新一天。便宜／合理／昂貴＝" + (bd.from ? bd.from.slice(0, 4) + " 年以來" : "過去") + "本益比的第 20／50／80 百分位（共 " + bd.n + " 筆）。本益比只反映過去獲利，景氣轉折時會失真，請當參考。";
+  }
+  function renderPEStock(s) {
+    var P = $("pePanel"), pe = s && s.pe;
+    if (!pe || !pe.s || pe.s.length < 6) {
+      if (s && s.code && /^[1-9]\d{3}$/.test(s.code)) {
+        P.hidden = false;
+        $("pePrices").innerHTML = '<div class="muted small">這檔目前沒有本益比資料（可能是虧損、上市未滿半年，或資料還在補抓）。</div>';
+        $("peStock").innerHTML = ""; $("peStockNote").textContent = "";
+      } else P.hidden = true;
+      return;
+    }
+    P.hidden = false;
+    var ser = pe.s, last = ser[ser.length - 1], eps = last[1] / last[2];
+    var fq = FG && FG.q && FG.q[s.code], px = fq && fq.date === todayTPE() ? fq.z : (LIVE.d && LIVE.d.date === todayTPE() && LIVE.d.q && LIVE.d.q[s.code] ? LIVE.d.q[s.code][0] : last[1]);
+    var cheap = eps * pe.low, fair = eps * pe.mid, exp = eps * pe.high, curPE = px / eps, z = peZone(curPE, pe.low, pe.mid, pe.high);
+    var lo = Math.min(cheap, px) * 0.95, hi = Math.max(exp, px) * 1.05;
+    function at(x) { return Math.max(0, Math.min(100, (x - lo) / (hi - lo) * 100)).toFixed(1) + "%"; }
+    $("pePrices").innerHTML = '<div class="top" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div class="small">目前 <b class="num" style="font-size:18px;color:var(--fg)">' + px.toFixed(2) + "</b>　本益比 <b class=\"num\">" + curPE.toFixed(1) + "</b> 倍　近四季 EPS <b class=\"num\">" + eps.toFixed(2) + '</b></div><span class="pezone ' + z[0] + '">' + z[1] + "</span></div>" +
+      '<div class="perange" style="--a:' + at(cheap) + ";--b:" + at(exp) + '"><div class="trk"></div><div class="m" style="left:' + at(px) + '"></div><span class="lb" style="left:' + at(cheap) + '">便宜</span><span class="lb" style="left:' + at(fair) + '">合理</span><span class="lb" style="left:' + at(exp) + '">昂貴</span></div>' +
+      '<div class="pebands"><div class="c"><span>便宜價</span><b>' + cheap.toFixed(1) + "</b><small>" + pe.low.toFixed(1) + ' 倍</small></div><div><span>合理價</span><b>' + fair.toFixed(1) + "</b><small>" + pe.mid.toFixed(1) + ' 倍</small></div><div class="e"><span>昂貴價</span><b>' + exp.toFixed(1) + "</b><small>" + pe.high.toFixed(1) + " 倍</small></div></div>";
+    peBandChart($("peStock"), ser.map(function (r) { var e = r[1] / r[2]; return { d: r[0], v: r[1], lo: e * pe.low, mid: e * pe.mid, hi: e * pe.high }; }), { fmt: function (x) { return x >= 100 || x === 0 ? Math.round(x) : x.toFixed(1); } });
+    $("peStockNote").textContent = "便宜／合理／昂貴價＝近四季 EPS × " + pe.from.slice(0, 4) + " 年以來這檔本益比的第 20／50／80 百分位。EPS 由證交所／櫃買中心公布的本益比反推，每月底一筆。股價未還原除權息，分割或減資前後的價格可能不連續。景氣循環股或獲利大變動時，本益比會失真。";
+  }
 
   /* ---------- Boot ---------- */
   var saved = LS.get(STORE_KEY);
