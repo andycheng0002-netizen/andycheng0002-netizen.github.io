@@ -9,6 +9,7 @@
   python3 fetch_data.py --intraday      盤中：只抓即時加權指數，估算今日維持率
 """
 import datetime as dt
+import email.utils
 import json
 import os
 import re
@@ -2092,6 +2093,56 @@ def update_valuation():
         json.dump(out, fh, ensure_ascii=False, separators=(",", ":"))
     print("估值資料：" + "；".join(log), flush=True)
 
+# ================= 行事曆相關新聞（Google 新聞 RSS，自動追蹤沒有固定日期的事件） =================
+NEWS_TOPICS = {
+    "nv": ("輝達／黃仁勳", "黃仁勳 OR 輝達 OR Nvidia when:14d"),
+    "qs": ("量子／資安", "(量子 比特幣) OR (後量子 密碼) OR (加密貨幣 駭客) OR (私鑰 被盜) OR (交易所 遭駭) when:14d"),
+    "ai": ("AI 公司", "(Anthropic OR OpenAI) (量子 OR 加密 OR 論文 OR 融資 OR 政治獻金 OR 遊說 OR IPO OR 上市) when:14d"),
+}
+
+
+def update_news():
+    import xml.etree.ElementTree as ET
+    import urllib.parse
+    path = os.path.join(DATA, "news.json")
+    old = {}
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as fh:
+            old = json.load(fh)
+    now = dt.datetime.now(TPE)
+    if old.get("at") and (now - dt.datetime.fromisoformat(old["at"])).total_seconds() < 50 * 60:
+        return
+    out, log = {}, []
+    for key, (name, q) in NEWS_TOPICS.items():
+        url = "https://news.google.com/rss/search?q=" + urllib.parse.quote(q) + "&hl=zh-TW&gl=TW&ceid=TW:zh-Hant"
+        raw = get_bytes(url, tries=2)
+        items, seen = [], set()
+        try:
+            root = ET.fromstring(raw) if raw else None
+            for it in (root.iter("item") if root is not None else []):
+                title = (it.findtext("title") or "").strip()
+                src = (it.findtext("source") or "").strip()
+                if src and title.endswith(" - " + src):
+                    title = title[: -len(src) - 3]
+                k_ = re.sub(r"\W", "", title)[:30]
+                if not title or k_ in seen:
+                    continue
+                seen.add(k_)
+                try:
+                    pd_ = email.utils.parsedate_to_datetime(it.findtext("pubDate")).astimezone(TPE)
+                except Exception:
+                    continue
+                items.append([pd_.strftime("%Y-%m-%d %H:%M"), title, src, it.findtext("link") or ""])
+        except Exception as e:
+            log.append(f"{name} 解析失敗：{e}")
+        items.sort(reverse=True)
+        out[key] = items[:25] if items else old.get("t", {}).get(key, [])
+        log.append(f"{name} {len(items)} 則")
+        time.sleep(1)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump({"at": now.isoformat(timespec="seconds"), "names": {k: v[0] for k, v in NEWS_TOPICS.items()}, "t": out}, fh, ensure_ascii=False, separators=(",", ":"))
+    print("相關新聞：" + "；".join(log), flush=True)
+
 
 def main():
     os.makedirs(DATA, exist_ok=True)
@@ -2113,6 +2164,10 @@ def main():
             update_valuation()
         except Exception as e:
             print(f"估值資料略過：{e}", flush=True)
+        try:
+            update_news()
+        except Exception as e:
+            print(f"相關新聞略過：{e}", flush=True)
         return
     backfill = 0
     if "--backfill" in sys.argv:
@@ -2139,7 +2194,7 @@ def main():
     last_trade = dt.date.fromisoformat(max(closes)) if closes else None
     for step in (lambda: build_contrib(closes, update_shares()), lambda: update_futures(today, last_trade),
                  lambda: update_monthly(sorted(closes), today), lambda: update_us_margin(closes),
-                 lambda: update_pe(closes, today), update_valuation):
+                 lambda: update_pe(closes, today), update_valuation, update_news):
         try:
             step()
         except Exception as e:  # 單一功能失敗不影響其他資料
