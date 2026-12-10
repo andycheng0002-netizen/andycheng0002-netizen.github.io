@@ -2098,7 +2098,38 @@ NEWS_TOPICS = {
     "nv": ("輝達／黃仁勳", "黃仁勳 OR 輝達 OR Nvidia when:14d"),
     "qs": ("量子／資安", "(量子 比特幣) OR (後量子 密碼) OR (加密貨幣 駭客) OR (私鑰 被盜) OR (交易所 遭駭) when:14d"),
     "ai": ("AI 公司", "(Anthropic OR OpenAI) (量子 OR 加密 OR 論文 OR 融資 OR 政治獻金 OR 遊說 OR IPO OR 上市) when:14d"),
+    "rt": ("利率會議", "(聯準會 OR FOMC OR 央行理監事會 OR 日銀 OR 歐洲央行) (升息 OR 降息 OR 利率決議 OR 按兵不動 OR 點陣圖) when:14d"),
 }
+
+
+def update_rates():
+    """美國聯準會政策利率區間（FRED：DFEDTARL 下限、DFEDTARU 上限），App 用來自動判斷 FOMC 結果。"""
+    path = os.path.join(DATA, "rates.json")
+    ser = {}
+    for sid in ("DFEDTARL", "DFEDTARU"):
+        raw = get_bytes(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}&cosd=2024-01-01", tries=2)
+        d = {}
+        for line in (raw.decode("utf-8", "ignore").splitlines()[1:] if raw else []):
+            p_ = line.split(",")
+            if len(p_) == 2 and re.match(r"^\d{4}-\d{2}-\d{2}$", p_[0]) and num(p_[1]) is not None:
+                d[p_[0]] = num(p_[1])
+        ser[sid] = d
+    lo, hi = ser["DFEDTARL"], ser["DFEDTARU"]
+    days = sorted(set(lo) & set(hi))
+    if len(days) < 100:
+        print("聯準會利率：抓不到（保留舊資料）", flush=True)
+        return
+    fed, last = [], None
+    for d in days:   # 只留變動的日子和最後一天，檔案很小
+        v = (lo[d], hi[d])
+        if v != last:
+            fed.append([d, v[0], v[1]])
+            last = v
+    if fed[-1][0] != days[-1]:
+        fed.append([days[-1], lo[days[-1]], hi[days[-1]]])
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump({"at": dt.datetime.now(TPE).strftime("%Y-%m-%d %H:%M"), "fed": fed}, fh, separators=(",", ":"))
+    print(f"聯準會利率：目前 {fed[-1][1]:.2f}%–{fed[-1][2]:.2f}%（{fed[-1][0]}）", flush=True)
 
 
 def update_news():
@@ -2168,6 +2199,10 @@ def main():
             update_news()
         except Exception as e:
             print(f"相關新聞略過：{e}", flush=True)
+        try:
+            update_rates()
+        except Exception as e:
+            print(f"聯準會利率略過：{e}", flush=True)
         return
     backfill = 0
     if "--backfill" in sys.argv:
@@ -2194,7 +2229,7 @@ def main():
     last_trade = dt.date.fromisoformat(max(closes)) if closes else None
     for step in (lambda: build_contrib(closes, update_shares()), lambda: update_futures(today, last_trade),
                  lambda: update_monthly(sorted(closes), today), lambda: update_us_margin(closes),
-                 lambda: update_pe(closes, today), update_valuation, update_news):
+                 lambda: update_pe(closes, today), update_valuation, update_news, update_rates):
         try:
             step()
         except Exception as e:  # 單一功能失敗不影響其他資料
