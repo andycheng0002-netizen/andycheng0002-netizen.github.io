@@ -262,7 +262,29 @@ footer { font-size: 12.5px; color: var(--muted); max-width: 62ch; }
 .events { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .events li { display: grid; grid-template-columns: 5.8em 1fr auto; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); align-items: start; }
 .events li:last-child { border-bottom: none; }
-.events li.past { opacity: .5; }
+.events li.past { opacity: .55; }
+.events li.past.hasr { opacity: 1; }
+.events li.past.hasr .dt, .events li.past.hasr .nm { opacity: .8; }
+.evr { grid-column: 2 / span 2; display: flex; gap: 8px; align-items: baseline; margin-top: 4px; padding: 7px 10px; border-radius: 10px; background: var(--accent-soft); font-size: 13.5px; line-height: 1.45; }
+.evr .rk { flex: none; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: #fff; }
+.evr.k-up { background: var(--up-soft); } .evr.k-up .rk { background: var(--up); }
+.evr.k-dn { background: var(--down-soft); } .evr.k-dn .rk { background: var(--down); color: #062016; }
+.evr.k-hold { background: var(--line); } .evr.k-hold .rk { background: var(--muted); color: #111; }
+.evr.k-me { background: #2a2140; } .evr.k-me .rk { background: #b9a2ff; color: #1a1030; }
+.evr.k-wait { background: var(--warn-bg); } .evr.k-wait .rk { background: var(--warn-fg); color: #2e2510; }
+.evr a { color: inherit; text-decoration: underline; }
+.evd { grid-column: 2 / span 2; font-size: 13px; }
+.evd summary { color: var(--muted); font-size: 12.5px; cursor: pointer; padding: 2px 0; }
+.evd p { margin: 4px 0; line-height: 1.55; }
+.evres { margin-left: 4px; font: inherit; font-size: 12px; padding: 2px 8px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--fg); }
+.evq { width: 100%; box-sizing: border-box; margin: 0 0 8px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); font: inherit; font-size: 16px; }
+.ratet { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.ratet th, .ratet td { text-align: left; padding: 7px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.ratet thead th { font-size: 12px; color: var(--muted); font-weight: 500; }
+.ratet tbody th span, .ratet td span.small { display: block; font-weight: 400; }
+.ratet { table-layout: auto; } .ratet td { white-space: nowrap; } .ratet td.num { white-space: normal; }
+.ratet td.num { font-family: var(--font-num); font-weight: 700; }
+#evHint:not(:empty) { margin: 0 2px 8px; }
 .events .dt { font-family: var(--font-num); font-size: 14px; line-height: 1.35; }
 .events .dt span { display: block; font-size: 12px; color: var(--muted); }
 .events .nm { font-weight: 500; min-width: 0; }
@@ -275,6 +297,7 @@ footer { font-size: 12.5px; color: var(--muted); max-width: 62ch; }
 .cat.nv { background: #1c2a10; color: #8ee04a; }
 .cat.qs { background: #2e1d0c; color: #ff9a3c; }
 .cat.ai { background: #10263a; color: #7cc4ff; }
+.cat.rt { background: #3a1420; color: #ff8fa3; }
 .news { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .news li { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
 .news li:last-child { border-bottom: none; }
@@ -771,13 +794,21 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
           <div class="small muted" id="evMsg"></div>
         </form>
       </details>
+      <input type="search" id="evQ" class="evq" placeholder="🔍 搜尋事件或結果，例如：FOMC、黃仁勳、升息" aria-label="搜尋事件">
       <div class="pechips evchips" role="tablist" aria-label="事件類別">
         <button role="tab" data-c="all">全部</button>
+        <button role="tab" data-c="res">📋 查結果</button>
+        <button role="tab" data-c="rt">利率會議</button>
         <button role="tab" data-c="nv">輝達／黃仁勳</button>
         <button role="tab" data-c="qs">量子／資安</button>
         <button role="tab" data-c="ai">AI 公司</button>
         <button role="tab" data-c="mac">總經／台股</button>
       </div>
+      <div class="panel" id="rateNowPanel" hidden>
+        <div class="label" style="margin-bottom:6px">各國央行利率一覽</div>
+        <div id="rateNow"></div>
+      </div>
+      <div class="small muted" id="evHint"></div>
       <div class="panel">
         <ul class="events" id="evList"></ul>
       </div>
@@ -790,9 +821,9 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
           <div class="label">相關新聞（自動追蹤近 14 天）</div><span class="small muted" id="newsAt"></span>
         </div>
         <ul class="news" id="newsList"></ul>
-        <div class="small muted">GitHub 大約每小時用 Google 新聞搜尋一次：輝達／黃仁勳；量子運算與比特幣、私鑰外洩、交易所被駭；Anthropic、OpenAI 的量子／加密論文、融資、IPO、政治獻金。點標題會開啟原文。新聞標題只是線索，請以原文和官方公告為準。</div>
+        <div class="small muted">GitHub 大約每小時用 Google 新聞搜尋一次：聯準會、台灣央行、日銀的利率決議；輝達／黃仁勳；量子運算與比特幣、私鑰外洩、交易所被駭；Anthropic、OpenAI 的量子／加密論文、融資、IPO、政治獻金。點標題會開啟原文。新聞標題只是線索，請以原文和官方公告為準。</div>
       </div>
-      <div class="panel small muted">美國數據公布時間是美東早上 8:30，台灣時間約晚上 9:30（美國夏令時間為 8:30）。FOMC 利率決議在會議第二天美東下午 2:00 公布，台灣時間是隔天凌晨 2:00～3:00。FOMC、CPI、非農 2026 年日期來自聯準會與美國勞工統計局官網；標「預估」的日期依往例推算，可能變動。</div>
+      <div class="panel small muted">美國數據公布時間是美東早上 8:30，台灣時間約晚上 9:30（美國夏令時間為 8:30）。FOMC 利率決議在會議第二天美東下午 2:00 公布，台灣時間是隔天凌晨 2:00～3:00。FOMC、CPI、非農 2026 年日期來自聯準會與美國勞工統計局官網；FOMC 結果會由 GitHub 從聯準會利率資料自動判斷（隔天才有），其他事件結果整理到 12/10，之後可以按「自己記下結果」補上；標「預估」的日期依往例推算，可能變動。</div>
     </div>
 
     <footer>融資維持率由證交所融資餘額和收盤價自行計算，和券商或財經網站公布的數字可能差 1～3%。大跌比較只是歷史統計，不代表未來會一樣，不構成投資建議。</footer>
@@ -1928,24 +1959,39 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
 
   /* ---------- 事件行事曆 ---------- */
   var FIXED_EVENTS = [
-    // [date, name, category, note]   category: nv 輝達、qs 量子／資安、ai AI 公司、us 美國總經、tw 台股、fx 期貨
+    // [date, name, category, note, result]   category: rt 利率會議、nv 輝達、qs 量子／資安、ai AI 公司、us 美國總經、tw 台股、fx 期貨
+    // result = [種類, 一句話結果, 詳細說明, 決議後利率]；種類 up 升息、dn 降息、hold 維持、info 一般結果
+    ["2026-01-28", "FOMC 利率決議", "rt", "台灣時間 1/29 凌晨 3:00", ["hold", "維持 3.50%–3.75%，10 比 2", "2 位理事（Miran、Waller）主張降息 1 碼", "3.50%–3.75%"]],
+    ["2026-03-18", "FOMC 利率決議（含經濟預測）", "rt", "台灣時間 3/19 凌晨 2:00", ["hold", "維持 3.50%–3.75%，11 比 1", "Miran 主張降息 1 碼", "3.50%–3.75%"]],
+    ["2026-03-19", "台灣央行理監事會", "rt", "會後公布決議並開記者會", ["hold", "重貼現率維持 2%；第 2 戶房貸成數上限 5 成→6 成", "3/20 起，全國自然人第 2 戶購屋貸款成數上限放寬到 6 成", "2%"]],
+    ["2026-04-29", "FOMC 利率決議", "rt", "台灣時間 4/30 凌晨 2:00", ["hold", "維持 3.50%–3.75%，8 比 4", "Miran 主張降息；Hammack、Kashkari、Logan 反對聲明中的寬鬆傾向（偏向升息）", "3.50%–3.75%"]],
+    ["2026-06-17", "FOMC 利率決議（含經濟預測）", "rt", "台灣時間 6/18 凌晨 2:00", ["hold", "維持 3.50%–3.75%，12 比 0", "全票通過", "3.50%–3.75%"]],
+    ["2026-06-18", "台灣央行理監事會", "rt", "會後公布決議並開記者會", ["hold", "重貼現率維持 2%；房貸管制不變", "議事錄顯示有 2 位理事主張升息", "2%"]],
+    ["2026-07-29", "FOMC 利率決議", "rt", "台灣時間 7/30 凌晨 2:00", ["hold", "維持 3.50%–3.75%，9 比 3", "Hammack、Kashkari、Logan 主張升息 1 碼，鷹派聲音變大", "3.50%–3.75%"]],
+    ["2026-09-16", "FOMC 利率決議（含經濟預測）", "rt", "台灣時間 9/17 凌晨 2:00", ["up", "升息 1 碼到 3.75%–4.00%，12 比 0", "2026 年第一次升息，從「按兵不動」轉為升息", "3.75%–4.00%"]],
+    ["2026-09-17", "台灣央行理監事會", "rt", "會後公布決議並開記者會", ["hold", "重貼現率維持 2%；第 2 戶房貸成數上限 6 成→7 成", "9/18 起放寬；並刪除購地貸款須在一定期間內動工的切結規定。議事錄有 2 位理事主張升息", "2%"]],
+    ["2026-10-28", "FOMC 利率決議", "rt", "台灣時間 10/29 凌晨 2:00", ["hold", "維持 3.75%–4.00%，10 比 2", "Cook、Hammack 主張再升 1 碼。主席華許（Warsh）說他不相信前瞻指引，除非遇到危機", "3.75%–4.00%"]],
     ["2026-11-06", "美國 10 月非農就業", "us", "台灣時間 21:30"],
     ["2026-11-10", "美國 10 月 CPI", "us", "台灣時間 21:30"],
-    ["2026-11-23", "黃仁勳回任輝達執行長", "nv", "約 11 天前因個人事務與晶片走私疑慮卸任，董事會改口讓他回任；輝達當天大漲約 31%"],
-    ["2026-12-01", "黃仁勳赴美國眾議院約談（不公開）", "nv", "眾議院中國特別委員會等，焦點是晶片流向中國；12/2 輝達法務長接續"],
-    ["2026-12-03", "黃仁勳參議院銀行委員會公開聽證", "nv", "承認裝有輝達晶片的電腦遭走私到中國；輝達宣布新設法遵長與晶片位置驗證。可能牽動台積電與 AI 供應鏈"],
+    ["2026-11-23", "黃仁勳回任輝達執行長", "nv", "約 11 天前因個人事務與晶片走私疑慮卸任，董事會改口讓他回任", ["info", "回任執行長，輝達當天大漲約 31%", "國會議員之後指出，副總統范斯曾親自致電輝達董事會促成回任。"]],
+    ["2026-12-01", "黃仁勳赴美國眾議院閉門約談", "nv", "眾議院外交委員會＋中國特別委員會聯合（兩位主席都是共和黨），焦點是晶片流向中國與黃樂（Alice Huang）案", ["info", "問了近 12 小時，多次回答「不記得」；共和黨主席批評「刻意視而不見」、證詞不能令人滿意", "黃仁勳否認知情把晶片賣給轉運商、否認洩漏敏感資訊，並反對更嚴的出口管制。外交委員會主席 Mast 說他「刻意視而不見」，中國特別委員會主席 Moolenaar 說證詞不能讓委員會滿意、國安信用嚴重受損。議長 Johnson 說若仍有疑問可能再傳喚。"]],
+    ["2026-12-02", "輝達法務長 Teter 眾議院閉門約談", "nv", "同兩個委員會", ["info", "法務長證詞和黃仁勳說法有出入", "法務長說公司「馬上」就告知黃仁勳 Megaspeed 遭限制，黃仁勳前一天說是很久之後才知道；之後參議員以此要求調查偽證。"]],
+    ["2026-12-03", "黃仁勳參議院銀行委員會公開聽證", "nv", "第一次公開作證，全程直播；可能牽動台積電與 AI 供應鏈", ["info", "改口承認裝有輝達晶片的電腦遭走私到中國；輝達宣布新設法遵長；12/4 輝達盤前跌約 4%", "主席 Tim Scott（共和黨）要求輝達保存紀錄，表示願意傳喚董事會；民主黨 Warren 指控他對投資人說謊；Gallego 說要請司法部調查偽證。輝達新設法遵長、全球情報副總，董事會成立國安與出口管制委員會，資安長改直接向黃仁勳報告。黃仁勳否認 2,500 萬美元白宮宴會廳捐款與 H200 出口核准有交換條件。"]],
     ["2026-12-03", "NSA／CISA 呼籲加快後量子遷移", "qs", "同時 Anthropic 發表晶格問題理論研究，比特幣單日跌逾 12%；官方稱沒有立即威脅、也沒有幣被盜"],
     ["2026-12-04", "比特幣核心開發者承諾提出後量子方案", "qs", "9 位開發者承諾 2027 年 1 月底前提出正式提案"],
     ["2026-12-04", "美國 11 月非農就業", "us", "台灣時間 21:30"],
     ["2026-12-05", "輝達延後向 SEC 提交季報", "nv", "聽證會後宣布延後，新的申報日期未公布"],
-    ["2026-12-09", "FOMC 利率決議（含經濟預測）", "us", "台灣時間 12/10 凌晨 3:00"],
+    ["2026-12-09", "FOMC 利率決議（含經濟預測）", "rt", "台灣時間 12/10 凌晨 3:00", ["up", "升息 1 碼到 4.00%–4.25%，12 比 0；點陣圖暗示 2027 年再升約 2 碼", "全票通過，今年第 2 次升息。2027 年利率中位數由 4.125% 上調到 4.625%；長期利率 3.4375%。核心 PCE 預估 2026 年 3.3%、2027 年 2.7%。主席華許：「委員會會實現物價穩定」。當天美股：道瓊 −0.01%、標普 +0.01%、那斯達克 +0.16%，半導體 ETF 漲逾 3%。", "4.00%–4.25%"]],
+    ["2026-12-10", "黃仁勳赴眾議院情報委員會機密聽證", "nv", "美東 12/10（台灣 12/10 晚上到 12/11）；主席 Crawford（共和黨）；一週內第 3 次到國會。機密會議內容通常不公開，結果多半看議員會後發言"],
     ["2026-12-10", "美國 11 月 CPI", "us", "台灣時間 21:30"],
+    ["2026-12-17", "台灣央行理監事會", "rt", "會後公布決議並開記者會；兩位理事今年多次主張升息，美國又升息，市場關注是否跟進"],
+    ["2026-12-18", "日銀利率決議（12/17–18）", "rt", "報導指日銀將從約 1.25% 升到約 1.5%（31 年新高、今年第 3 次升息）；日圓走強可能讓套利資金回流，影響台股"],
     ["2027-01-06", "CES 2027 開幕（拉斯維加斯，1/6–1/9）", "nv", "輝達有 CES Foundry 活動；黃仁勳是否主題演講截至 12 月初尚未公布"],
     ["2027-01-08", "美國 12 月非農就業（預估）", "us", "台灣時間 21:30"],
     ["2027-01-13", "美國 12 月 CPI", "us", "台灣時間 21:30"],
     ["2027-01-14", "台積電法說會（預估）", "tw", "公布第四季財報與全年展望"],
     ["2027-01-25", "黃仁勳可能來台（預估，日期未定）", "nv", "業界估 1 月底、農曆年（2/6）前參加輝達台灣尾牙與供應鏈餐敘"],
-    ["2027-01-27", "FOMC 利率決議", "us", "台灣時間 1/28 凌晨 3:00"],
+    ["2027-01-27", "FOMC 利率決議", "rt", "台灣時間 1/28 凌晨 3:00"],
     ["2027-01-31", "比特幣後量子提案期限（開發者自訂）", "qs", "提案之後仍要經過社群共識，啟用時間未定"],
     ["2027-02-05", "美國 1 月非農就業（預估）", "us", "台灣時間 21:30"],
     ["2027-02-11", "美國 1 月 CPI", "us", "台灣時間 21:30"],
@@ -1953,24 +1999,26 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     ["2027-03-05", "美國 2 月非農就業（預估）", "us", "台灣時間 21:30"],
     ["2027-03-10", "美國 2 月 CPI", "us", "台灣時間 20:30（美國夏令時間）"],
     ["2027-03-15", "輝達 GTC 2027（聖荷西，3/15–3/18）", "nv", "黃仁勳主題演講，通常發表新一代 GPU 與路線圖"],
-    ["2027-03-17", "FOMC 利率決議（含經濟預測）", "us", "台灣時間 3/18 凌晨 2:00"],
+    ["2027-03-17", "FOMC 利率決議（含經濟預測）", "rt", "台灣時間 3/18 凌晨 2:00"],
     ["2027-04-02", "美國 3 月非農就業（預估）", "us", "台灣時間 20:30"],
     ["2027-04-05", "RSAC 2027 資安大會（舊金山，4/5–4/8）", "qs", "全球最大資安展，後量子密碼與 AI 資安是重點"],
     ["2027-04-13", "美國 3 月 CPI", "us", "台灣時間 20:30"],
     ["2027-04-15", "台積電法說會（預估）", "tw", "公布第一季財報"],
-    ["2027-04-28", "FOMC 利率決議", "us", "台灣時間 4/29 凌晨 2:00"],
+    ["2027-04-28", "FOMC 利率決議", "rt", "台灣時間 4/29 凌晨 2:00"],
     ["2027-05-07", "美國 4 月非農就業（預估）", "us", "台灣時間 20:30"],
     ["2027-05-12", "美國 4 月 CPI", "us", "台灣時間 20:30"],
     ["2027-06-04", "美國 5 月非農就業（預估）", "us", "台灣時間 20:30"],
-    ["2027-06-09", "FOMC 利率決議（含經濟預測）", "us", "台灣時間 6/10 凌晨 2:00"],
+    ["2027-06-09", "FOMC 利率決議（含經濟預測）", "rt", "台灣時間 6/10 凌晨 2:00"],
     ["2027-06-10", "美國 5 月 CPI", "us", "台灣時間 20:30"],
     ["2027-07-02", "美國 6 月非農就業（預估）", "us", "台灣時間 20:30"],
     ["2027-07-14", "美國 6 月 CPI", "us", "台灣時間 20:30"],
     ["2027-07-15", "台積電法說會（預估）", "tw", "公布第二季財報"],
-    ["2027-07-28", "FOMC 利率決議", "us", "台灣時間 7/29 凌晨 2:00"]
+    ["2027-07-28", "FOMC 利率決議", "rt", "台灣時間 7/29 凌晨 2:00"]
   ];
   // 日期未定、需要長期追蹤的事件：[時間描述, 名稱, 類別, 說明]
   var LONG_EVENTS = [
+    ["2027/1/3 之後", "民主黨接掌國會後，黃仁勳可能再被傳喚公開聽證", "nv", "眾院外交委員會民主黨領袖 Meeks 表示接掌後要開公開聽證；議長 Johnson 也說有疑問可能再傳喚"],
+    ["未定", "司法部是否調查黃仁勳偽證、Megaspeed 轉運案", "nv", "參議員 Gallego 要求司法部調查偽證（目前只是要求）；司法部已在調查 Megaspeed 是否把輝達晶片轉運到中國"],
     ["未公布", "輝達季報（10-Q）延後申報的新日期", "nv", "延後申報常被市場解讀為內控或法遵疑慮，公布日期時可能有波動"],
     ["2027 上半年（預估）", "OpenAI 首次公開發行（IPO）", "ai", "2026 年 6 月已遞件，延到 2027 上半年；同時 200 億美元募資進度不順、期限延長"],
     ["已上市（2026/11）", "Anthropic 上市後股價與鎖定期", "ai", "2026 年 11 月上市，募資超過 1,000 億美元；鎖定期到期日未公布，到期前後可能有賣壓"],
@@ -1980,7 +2028,8 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     ["2030 年代初（多數估計）", "量子電腦可能破解比特幣私鑰（Q-Day）", "qs", "目前約 96 個邏輯量子位元，估計需要約 1,200 個；IBM 路線圖 2030 年代初到 1,000 個"]
   ];
   function genEvents(from, to) {
-    var out = FIXED_EVENTS.slice().concat(myEvents().map(function (e) { return [e[0], e[1], "my", e[2] || "自己新增", e[3]]; }));
+    var out = FIXED_EVENTS.map(function (e) { return [e[0], e[1], e[2], e[3], "", e[4] || null, 1]; })
+      .concat(myEvents().map(function (e) { return [e[0], e[1], "my", e[2] || "自己新增", e[3], e[4] ? ["me", e[4]] : null, 1]; }));
     var d = new Date(from + "T00:00:00Z"); d.setUTCDate(1);
     var end = new Date(to + "T00:00:00Z");
     function iso(x) { return x.toISOString().slice(0, 10); }
@@ -1994,42 +2043,105 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
       if (m % 3 === 2) out.push([iso(nth(y, m, 5, 3)), "美股四巫日", "fx", "期貨、選擇權同日到期，成交量放大"]);
       d = new Date(Date.UTC(y, m + 1, 1));
     }
+    var mine = evResMine();
+    out.forEach(function (e) {
+      if (!e[5] && mine[e[0] + "|" + e[1]]) e[5] = ["me", mine[e[0] + "|" + e[1]]];
+      if (!e[5] && /FOMC/.test(e[1])) e[5] = fomcAuto(e[0]);
+    });
     return out.filter(function (e) { return e[0] >= from && e[0] <= to; }).sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0; });
   }
+  // 自己補上的事件結果：{ "日期|名稱": "結果" }，只存在這支手機
+  function evResMine() { try { return JSON.parse(LS.get("beat0050.evres") || "{}") || {}; } catch (e) { return {}; } }
+  // FOMC 結果自動判斷：GitHub 從聯準會資料庫（FRED）抓利率區間，決議後一天和前一天比較
+  function fomcAuto(day) {
+    var f = (EVC.rates || {}).fed; if (!f || !f.length) return null;
+    var before = null, after = null;
+    f.forEach(function (r) { if (r[0] < day) before = r; else if (!after && r[0] > day) after = r; });
+    if (!before || !after) return null;
+    var lv = after[1].toFixed(2) + "%–" + after[2].toFixed(2) + "%", bp = Math.round((after[2] - before[2]) * 100);
+    if (bp === 0) return ["hold", "維持 " + lv, "依聯準會公布的利率區間自動判斷；投票與聲明細節請點「查新聞」", lv];
+    return [bp > 0 ? "up" : "dn", (bp > 0 ? "升息 " : "降息 ") + Math.abs(bp) + " 個基點到 " + lv, "依聯準會公布的利率區間自動判斷（1 碼＝25 個基點）；投票與聲明細節請點「查新聞」", lv];
+  }
+  var EV_RK = { up: "升息", dn: "降息", hold: "維持", info: "結果", me: "我的紀錄" };
+  var RATE_BANKS = [
+    { re: /FOMC/, n: "美國聯準會", unit: "政策利率區間" },
+    { re: /台灣央行/, n: "台灣央行", unit: "重貼現率" },
+    { re: /日銀/, n: "日本央行", unit: "政策利率", cur: "約 1.25%（報導）" }
+  ];
+  function newsLink(name) {
+    var q = name.replace(/（[^）]*）/g, " ").trim();
+    return "https://news.google.com/search?q=" + encodeURIComponent(q) + "&hl=zh-TW&gl=TW&ceid=TW:zh-Hant";
+  }
+  function evItem(e, today, wk) {
+    var dd = new Date(e[0] + "T00:00:00Z"), diff = Math.round((Date.parse(e[0]) - Date.parse(today)) / 86400000);
+    var when = diff === 0 ? "今天" : diff > 0 ? diff + " 天後" : diff > -60 ? -diff + " 天前" : "已過";
+    var R = e[5], h = "";
+    if (R) {
+      h += '<div class="evr k-' + R[0] + '"><span class="rk">' + EV_RK[R[0]] + '</span><span class="rs">' + esc(R[1]) + "</span></div>";
+      h += '<details class="evd"><summary>看詳細</summary>' + (R[2] ? "<p>" + esc(R[2]) + "</p>" : "") + (e[3] ? '<p class="muted">' + esc(e[3]) + "</p>" : "") +
+        '<p><a href="' + newsLink(e[1]) + '" target="_blank" rel="noopener">查相關新聞 ↗</a>' + (R[0] === "me" ? ' <button type="button" class="evres" data-k="' + esc(e[0] + "|" + e[1]) + '" data-my="' + esc(e[4] || "") + '">修改</button>' : "") + "</p></details>";
+    } else {
+      h += '<span class="nt">' + esc(e[3]) + (e[2] === "my" ? ' <button type="button" class="evdel" data-id="' + esc(e[4]) + '">刪除</button>' : "") + "</span>";
+      if (diff <= 0 && e[6]) h += '<div class="evr k-wait"><span class="rk">' + (diff === 0 ? "今天" : "待補") + '</span><span class="rs"><a href="' + newsLink(e[1]) + '" target="_blank" rel="noopener">查結果新聞 ↗</a> <button type="button" class="evres" data-k="' + esc(e[0] + "|" + e[1]) + '" data-my="' + (e[2] === "my" ? esc(e[4]) : "") + '">自己記下結果</button></span></div>';
+    }
+    return '<li class="' + (diff < 0 ? "past" : "") + (R ? " hasr" : "") + '"><span class="dt">' + e[0].slice(5).replace("-", "/") + "<span>週" + wk[dd.getUTCDay()] + "・" + when + '</span></span><span class="nm">' + esc(e[1]) + '</span><span class="cat ' + e[2] + '">' + EV_CAT[e[2]] + "</span>" + h + "</li>";
+  }
+  function renderRateNow(today) {
+    var all = genEvents("2026-01-01", new Date(Date.parse(today) + 400 * 86400000).toISOString().slice(0, 10)).filter(function (e) { return e[2] === "rt"; });
+    var rows = RATE_BANKS.map(function (b) {
+      var ev = all.filter(function (e) { return b.re.test(e[1]); });
+      var last = null, next = null, lastMove = null;
+      ev.forEach(function (e) {
+        if (e[0] < today && e[5] && e[5][3]) { last = e; if (e[5][0] === "up" || e[5][0] === "dn") lastMove = e; }
+        if (!next && e[0] >= today && !e[5]) next = e;
+      });
+      var cur = last ? last[5][3] : (b.cur || "—");
+      var mv = lastMove ? '<span class="' + (lastMove[5][0] === "up" ? "up" : "down") + '">' + EV_RK[lastMove[5][0]] + "</span> " + (+lastMove[0].slice(5, 7)) + "/" + (+lastMove[0].slice(8)) : (last ? "今年都維持" : "—");
+      var nx = next ? (+next[0].slice(5, 7)) + "/" + (+next[0].slice(8)) + '<span class="muted small">' + Math.round((Date.parse(next[0]) - Date.parse(today)) / 86400000) + " 天後</span>" : "未公布";
+      return "<tr><th>" + b.n + '<span class="muted small">' + b.unit + "</span></th><td class=\"num\">" + esc(cur) + "</td><td>" + mv + "</td><td>" + nx + "</td></tr>";
+    }).join("");
+    $("rateNow").innerHTML = '<table class="ratet"><thead><tr><th>央行</th><th>目前利率</th><th>上次變動</th><th>下次</th></tr></thead><tbody>' + rows + "</tbody></table>";
+  }
   function renderEvents() {
+    if (!EVC.rates && !EVC.rloading) { EVC.rloading = true; getJSON("data/rates.json?t=" + Date.now()).then(function (j) { EVC.rates = j || {}; renderEvents(); }); }
     var today = todayTPE();
-    var from = new Date(Date.parse(today) - 21 * 86400000).toISOString().slice(0, 10);
-    var fc = EVC.c;
+    var fc = EVC.c, q = ($("evQ").value || "").trim().toLowerCase();
     document.querySelectorAll(".evchips button").forEach(function (b) { b.setAttribute("aria-selected", b.getAttribute("data-c") === fc); });
-    function pass(c) { return fc === "all" || c === "my" || (fc === "mac" ? ["us", "tw", "fx"].indexOf(c) >= 0 : c === fc); }
-    var to = new Date(Date.parse(today) + 120 * 86400000).toISOString().slice(0, 10);
+    function pass(c) { return fc === "all" || fc === "res" || c === "my" || (fc === "mac" ? ["us", "tw", "fx"].indexOf(c) >= 0 : c === fc); }
+    var longView = q || fc === "res" || fc === "rt";
+    var from = longView ? "2026-01-01" : new Date(Date.parse(today) - 21 * 86400000).toISOString().slice(0, 10);
+    var to = new Date(Date.parse(today) + (q ? 400 : 120) * 86400000).toISOString().slice(0, 10);
     var wk = "日一二三四五六", lastM = "", html = "";
-    var CAT = EV_CAT;
-    genEvents(from, to).filter(function (e) { return pass(e[2]); }).forEach(function (e) {
+    var list = genEvents(from, to).filter(function (e) { return pass(e[2]); });
+    if (q) list = list.filter(function (e) { return (e[1] + " " + e[3] + " " + (e[5] ? e[5].join(" ") : "")).toLowerCase().indexOf(q) >= 0; });
+    if (fc === "res") list = list.filter(function (e) { return e[5] && e[0] <= today; }).reverse();
+    list.forEach(function (e) {
       var mo = e[0].slice(0, 7);
       if (mo !== lastM) { html += '<li class="mhead" style="display:block;border:none;padding-bottom:0">' + mo.slice(0, 4) + " 年 " + (+mo.slice(5)) + " 月</li>"; lastM = mo; }
-      var dd = new Date(e[0] + "T00:00:00Z"), diff = Math.round((Date.parse(e[0]) - Date.parse(today)) / 86400000);
-      var when = diff === 0 ? "今天" : diff > 0 ? diff + " 天後" : "已過";
-      html += '<li class="' + (diff < 0 ? "past" : "") + '"><span class="dt">' + e[0].slice(5).replace("-", "/") + "<span>週" + wk[dd.getUTCDay()] + "・" + when + '</span></span><span class="nm">' + esc(e[1]) + '</span><span class="cat ' + e[2] + '">' + CAT[e[2]] + '</span><span class="nt">' + esc(e[3]) + (e[2] === "my" ? ' <button type="button" class="evdel" data-id="' + esc(e[4]) + '">刪除</button>' : "") + "</span></li>";
+      html += evItem(e, today, wk);
     });
-    $("evList").innerHTML = html || '<li class="muted" style="display:block">這段期間沒有這類事件</li>';
-    $("evLong").innerHTML = LONG_EVENTS.filter(function (e) { return pass(e[2]); }).map(function (e) {
+    $("evList").innerHTML = html || '<li class="muted" style="display:block">' + (q ? "找不到「" + esc(q) + "」" : "這段期間沒有這類事件") + "</li>";
+    $("evHint").textContent = fc === "res" ? "已經有結果的事件，最新的在最上面（從 2026 年 1 月起）。" : fc === "rt" ? "顯示 2026 年 1 月起所有利率會議，紅色＝升息、綠色＝降息、灰色＝維持。" : q ? "搜尋範圍：2026 年 1 月起到一年後。" : "";
+    $("rateNowPanel").hidden = !(fc === "rt" || fc === "res");
+    if (fc === "rt" || fc === "res") renderRateNow(today);
+    $("evLong").innerHTML = LONG_EVENTS.filter(function (e) { return pass(e[2]) && (!q || (e[1] + e[3]).toLowerCase().indexOf(q) >= 0); }).map(function (e) {
       return '<li><span class="dt" style="font-size:12px;white-space:normal">' + esc(e[0]) + '</span><span class="nm">' + esc(e[1]) + '</span><span class="cat ' + e[2] + '">' + EV_CAT[e[2]] + '</span><span class="nt">' + esc(e[3]) + "</span></li>";
     }).join("") || '<li class="muted" style="display:block">沒有</li>';
     renderNews();
   }
-  var EV_CAT = { us: "美國", tw: "台灣", fx: "期貨", my: "自訂", nv: "輝達", qs: "量子資安", ai: "AI 公司" };
-  var EVC = { c: ["all", "nv", "qs", "ai", "mac"].indexOf(LS.get("beat0050.evc")) >= 0 ? LS.get("beat0050.evc") : "all", news: null };
+  var EV_CAT = { us: "美國", tw: "台灣", fx: "期貨", my: "自訂", nv: "輝達", qs: "量子資安", ai: "AI 公司", rt: "利率" };
+  var EVC = { c: ["all", "res", "rt", "nv", "qs", "ai", "mac"].indexOf(LS.get("beat0050.evc")) >= 0 ? LS.get("beat0050.evc") : "all", news: null };
   document.querySelectorAll(".evchips button").forEach(function (b) {
     b.addEventListener("click", function () { EVC.c = b.getAttribute("data-c"); LS.set("beat0050.evc", EVC.c); renderEvents(); });
   });
+  $("evQ").addEventListener("input", function () { clearTimeout(EVC.qt); EVC.qt = setTimeout(renderEvents, 250); });
   function renderNews() {
     if (!EVC.news) {
       if (!EVC.loading) { EVC.loading = true; getJSON("data/news.json?t=" + Date.now()).then(function (j) { EVC.news = j || {}; renderNews(); }); }
       return;
     }
     var j = EVC.news, t = j.t || {}, fc = EVC.c, rows = [];
-    Object.keys(t).forEach(function (k) { if (fc === "all" || fc === k) t[k].forEach(function (r) { rows.push([r[0], r[1], r[2], r[3], k]); }); });
+    Object.keys(t).forEach(function (k) { if (EV_CAT[k] && (fc === "all" || fc === "res" || fc === k)) t[k].forEach(function (r) { rows.push([r[0], r[1], r[2], r[3], k]); }); });
     var seen = {};
     rows = rows.sort(function (a, b) { return a[0] < b[0] ? 1 : -1; }).filter(function (r) { var k = r[1].slice(0, 24); if (seen[k]) return false; seen[k] = 1; return true; }).slice(0, 40);
     $("newsPanel").hidden = fc === "mac";
@@ -2050,6 +2162,18 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     renderEvents();
   });
   $("evList").addEventListener("click", function (ev) {
+    var r = ev.target.closest(".evres");
+    if (r) {
+      var k = r.getAttribute("data-k"), my = r.getAttribute("data-my"), m = evResMine();
+      var cur = m[k] || "";
+      if (my) myEvents().forEach(function (e) { if (e[3] === my) cur = e[4] || ""; });
+      var t = window.prompt("記下這個事件的結果（只存在這支手機，清空＝刪除）", cur);
+      if (t === null) return;
+      t = t.trim();
+      if (my) saveMyEvents(myEvents().map(function (e) { if (e[3] === my) e[4] = t; return e; }));
+      else { if (t) m[k] = t; else delete m[k]; LS.set("beat0050.evres", JSON.stringify(m)); }
+      renderEvents(); return;
+    }
     var b = ev.target.closest(".evdel"); if (!b) return;
     saveMyEvents(myEvents().filter(function (e) { return e[3] !== b.getAttribute("data-id"); }));
     renderEvents();
