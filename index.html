@@ -1042,7 +1042,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
 <div class="fgsheet" id="fgSheet" hidden role="dialog" aria-modal="true" aria-labelledby="fgTitle">
   <div class="fgbox">
     <div class="kh"><h2 id="fgTitle">富果即時報價</h2><button type="button" id="fgClose">關閉</button></div>
-    <p class="small">貼上富果（Fugle）行情 API 金鑰。金鑰<b>只存在這支手機的 app 裡</b>，不會上傳到 GitHub，也不會傳給 Claude。設定後：個股頁每 10 秒更新股價、貢獻頁加權指數每 10 秒更新、K 線可以看 1／5／15／30／60 分 K。</p>
+    <p class="small">貼上富果（Fugle）行情 API 金鑰。金鑰<b>只存在這支手機的 app 裡</b>。設定後：個股頁每 10 秒更新股價、貢獻頁加權指數每 10 秒更新、K 線可以看 1／5／15／30／60 分 K。</p>
     <input type="password" id="fgKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="貼上 API Key" aria-label="富果 API 金鑰">
     <label class="small fgshow"><input type="checkbox" id="fgShow"> 顯示金鑰</label>
     <div class="fgbtns"><button type="button" id="fgSave">儲存並測試</button><button type="button" id="fgClear" class="ghost">清除金鑰</button></div>
@@ -3154,7 +3154,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
       if (cur) { fgQuote(cur).then(renderLive); }
     }, function (e) {
       $("fgMsg").className = "fgmsg err";
-      $("fgMsg").textContent = "測試失敗：" + fgErrText(e) + (e.status === 0 ? "。如果金鑰確定正確，可能是富果不允許從網頁直接連線，請截圖給 Claude。" : "");
+      $("fgMsg").textContent = "測試失敗：" + fgErrText(e) + (e.status === 0 ? "。如果金鑰確定正確，可能是富果暫時不允許從網頁直接連線，請稍後再試。" : "");
     });
   });
   $("fgClear").addEventListener("click", function () {
