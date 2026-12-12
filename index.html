@@ -3597,7 +3597,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
       '<div class="meta">' + (e.end ? "截止 " + e.end.replace(/-/g, "/") + "・" : "") + "總交易量 " + pmVol(e.vol) + (e.v24 ? "・24 小時 " + pmVol(e.v24) : "") + "</div>" +
       '<div class="pmrow" style="border-top:none;padding-top:0"><span class="small muted">選項</span><span class="small muted" style="text-align:right">機率</span><span class="small muted" style="text-align:right">1 天</span></div>' +
       head + (more ? "<details><summary>看全部 " + e.m.length + " 個選項" + (e.n > e.m.length ? "（共 " + e.n + " 個，只列機率較高的）" : "") + "</summary>" + more + "</details>" : "") +
-      (e.slug ? '<div style="margin-top:6px"><a class="go2" href="https://polymarket.com/event/' + encodeURIComponent(e.slug) + '" target="_blank" rel="noopener">在 Polymarket 看原題與規則 ↗</a></div>' : "") + "</div>";
+      "</div>";
   }
   function renderPM() {
     if (!PM.j) {
@@ -3638,8 +3638,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     var nv = ev.filter(function (e) { return e.slug === "nvidias-market-cap-end-of-2026"; })[0];
     $("pmNv").hidden = !nv;
     if (nv) $("pmNv").innerHTML = '<div class="pmt">輝達 2026 年底市值落在哪？</div><div class="pms">1T＝1 兆美元（約新台幣 32 兆）・總交易量 ' + pmVol(nv.vol) + "</div>" +
-      nv.m.map(function (m) { return '<div class="pmrow"><span class="lb">' + esc(m.l.replace(/\$/g, "").replace(/T/g, " 兆美元").replace("+", " 以上").replace("<", "低於 ").replace(/-/g, "–")) + '</span><span class="pc">' + pmPct(m.p) + '</span><span class="dc">' + pmChg(m.d1) + '</span><div class="pmbar"><i style="width:' + Math.max(0.5, m.p) + '%"></i></div></div>'; }).join("") +
-      '<div style="margin-top:6px"><a class="go2" href="https://polymarket.com/event/nvidias-market-cap-end-of-2026" target="_blank" rel="noopener">在 Polymarket 看原題與規則 ↗</a></div>';
+      nv.m.map(function (m) { return '<div class="pmrow"><span class="lb">' + esc(m.l.replace(/\$/g, "").replace(/T/g, " 兆美元").replace("+", " 以上").replace("<", "低於 ").replace(/-/g, "–")) + '</span><span class="pc">' + pmPct(m.p) + '</span><span class="dc">' + pmChg(m.d1) + '</span><div class="pmbar"><i style="width:' + Math.max(0.5, m.p) + '%"></i></div></div>'; }).join("");
     // 類別
     var PIN = { "ai-bubble-burst-by": 1, "nvidias-market-cap-end-of-2026": 1 };
     ev = ev.filter(function (e) { return !PIN[e.slug]; });
