@@ -455,7 +455,7 @@ table.bx .sc { display: block; font-size: 12px; color: var(--muted); font-family
 .mini .t { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mini .v { font-family: var(--font-num); font-size: 17px; font-weight: 500; }
 .mini svg { width: 100%; height: 36px; display: block; }
-nav.tabs .in { grid-template-columns: repeat(6, 1fr) !important; }
+nav.tabs .in { grid-template-columns: repeat(5, 1fr) !important; }
 nav.tabs a { font-size: 11px; }
 
 /* K-line sheet (TradingView) */
@@ -495,37 +495,6 @@ nav.tabs a[aria-current="page"] { color: var(--accent); }
 nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 8px; }
 @media (prefers-reduced-motion: no-preference) { .rank tbody tr td, .seg button { transition: background .15s, color .15s; } }
 
-/* ---------- 預測市場 ---------- */
-.pmh { margin: 0; font-family: var(--font-display); font-size: 24px; }
-.pmhero .pmt { font-size: 15px; font-weight: 700; margin-bottom: 2px; }
-.pmhero .pms { font-size: 12.5px; color: var(--muted); margin-bottom: 10px; }
-.pmbig { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px; }
-.pmbig > div { background: #000; border-radius: 12px; padding: 10px 12px; }
-.pmbig .k { font-size: 12.5px; color: var(--muted); }
-.pmbig .v { font-family: var(--font-num); font-size: 34px; font-weight: 700; line-height: 1.15; }
-.pmbig .c { font-size: 12px; font-family: var(--font-num); }
-.pmchips { margin-bottom: 10px; }
-.pmcard { margin-bottom: 10px; }
-.pmcard .hd { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; }
-.pmcard .tt { font-size: 15px; font-weight: 700; line-height: 1.4; }
-.pmcard .en { font-size: 12px; color: var(--muted); margin-top: 2px; }
-.pmcard .meta { font-size: 12px; color: var(--muted); margin: 6px 0 4px; }
-.pmrow { display: grid; grid-template-columns: minmax(0, 1fr) 64px 52px; gap: 8px; align-items: center; padding: 5px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
-.pmrow .lb { overflow-wrap: anywhere; line-height: 1.35; }
-.pmrow .lb small { display: block; color: var(--muted); font-size: 11px; }
-.pmrow .pc { font-family: var(--font-num); font-weight: 700; text-align: right; }
-.pmrow .dc { font-family: var(--font-num); font-size: 12px; text-align: right; }
-.pmbar { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--line); margin-top: -2px; overflow: hidden; }
-.pmbar i { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
-.pmcard details summary { font-size: 12.5px; color: var(--muted); padding: 6px 0 0; cursor: pointer; }
-.pmcard .cat { font-size: 11.5px; font-weight: 700; padding: 1px 8px; border-radius: 999px; white-space: nowrap; flex: none; }
-.pmcard a.go2 { font-size: 12.5px; color: var(--accent); }
-.pmcond { width: 100%; border-collapse: collapse; font-size: 13px; }
-.pmcond th, .pmcond td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
-.pmcond thead th { font-size: 11.5px; color: var(--muted); font-weight: 500; }
-.pmcond td.n { font-family: var(--font-num); text-align: right; white-space: nowrap; }
-.pmok { color: var(--up); font-weight: 700; } .pmno { color: var(--muted); }
-.cat.cx { background: #2b2410; color: #f2c14e; } .cat.idx { background: #10263a; color: #5cc8ff; } .cat.eco { background: #1f2a14; color: #a8d672; } .cat.geo { background: #35142a; color: #ff6fae; } .cat.fed { background: #3a1420; color: #ff8fa3; }
 </style>
 </head>
 <body>
@@ -1029,25 +998,6 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
   </div>
 
   <!-- ============ 資料 ============ -->
-  <div class="view" id="view-predict" hidden>
-    <div class="row" style="justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin:2px 2px 10px">
-      <h2 class="pmh">預測市場</h2>
-      <span class="small muted" id="pmAt"></span>
-    </div>
-    <div class="empty panel" id="pmEmpty" hidden></div>
-    <div id="pmBody" hidden>
-      <div class="panel pmhero" id="pmBubble"></div>
-      <div class="panel" id="pmCondPanel">
-        <div class="label">AI 泡沫的 6 個條件：現在達成幾項？</div>
-        <div id="pmCond"></div>
-      </div>
-      <div class="panel pmhero" id="pmNv"></div>
-      <input type="search" id="pmQ" class="evq" placeholder="🔍 搜尋題目，例如：輝達、聯準會、台灣、比特幣" aria-label="搜尋預測題目">
-      <div class="pechips pmchips" role="tablist" aria-label="題目類別" id="pmChips"></div>
-      <div id="pmList"></div>
-      <div class="panel small muted">資料來源：Polymarket 公開資料，伺服器約每 30 分鐘（交易日白天）抓一次；題目由英文自動翻譯，以英文原題為準。機率是下注者用真錢買賣出來的價格（Yes 0.28 美元＝市場認為約 28%），不是官方預測，也不構成投資建議。紅色＝機率上升、綠色＝下降。</div>
-    </div>
-  </div>
   <div class="view" id="view-data" hidden>
     <p class="small" style="margin:0"><a href="#backtest">‹ 回到策略回測</a></p>
     <section>
@@ -1132,8 +1082,6 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3.5 12h17"/><path d="M6 12V6"/><path d="M10 12V8"/><path d="M14 12v5"/><path d="M18 12v7"/></svg>期貨</a>
     <a href="#backtest" data-view="backtest">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5h17"/><path d="M5 16l4.5-5 3.5 3 6-7"/><path d="M15 7h4v4"/></svg>回測</a>
-    <a href="#predict" data-view="predict">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 12V3.5"/><path d="M12 12l6 6"/><path d="M8 7.5l1 1"/></svg>預測</a>
   </div>
 </nav>
 
@@ -2872,7 +2820,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     parts.push("策略回測：" + (state.demo ? "模擬數據（真實資料還沒準備好）" : state.D.real ? "證交所真實資料，" + state.D.dates[0] + " 至 " + state.D.dates[state.D.n - 1] + "，配息還原" : "你匯入的資料，" + state.D.n + " 個月"));
     $("dataSummary").innerHTML = parts.map(esc).join("<br>");
   }
-  var VIEWS = ["stock", "market", "contrib", "futures", "backtest", "data", "predict"];
+  var VIEWS = ["stock", "market", "contrib", "futures", "backtest", "data"];
   function currentView() { var h = location.hash.replace("#", ""); return VIEWS.indexOf(h) >= 0 ? h : "stock"; }
   function route() {
     var v = currentView();
@@ -2885,7 +2833,6 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     if (v === "market") renderMarket();
     if (v === "contrib") { if (marketOpen() && CB.p && Date.now() - (CB.t || 0) > 60000) CB.p = null; CB.t = CB.t && CB.p ? CB.t : Date.now(); renderContrib(); if (FG.key) fgQuote("IX0001").then(function () { if (FG.ix) renderContrib(); }); }
     if (v === "futures") renderFutures();
-    if (v === "predict") renderPM();
     if (v === "backtest") setBtPane(LS.get("beat0050.btp") === "b" ? "b" : "m");
     window.scrollTo(0, 0);
   }
@@ -3549,112 +3496,6 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     fgTick(cur);
   }, 30000);
 
-
-  /* ---------- 預測市場（Polymarket） ---------- */
-  var PM = { j: null, loading: false, c: LS.get("beat0050.pmc") || "all" };
-  function pmVol(v) { return v >= 1e8 ? (v / 1e8).toFixed(1) + " 億美元" : v >= 1e4 ? Math.round(v / 1e4).toLocaleString() + " 萬美元" : Math.round(v).toLocaleString() + " 美元"; }
-  function pmPct(p) { return p < 1 && p > 0 ? "<1%" : p > 99 && p < 100 ? ">99%" : (p >= 10 || p === 0 ? Math.round(p) : p.toFixed(1)) + "%"; }
-  function pmChg(x) {
-    if (x == null || !isFinite(x) || Math.abs(x) < 0.05) return '<span class="muted">—</span>';
-    return '<span class="' + (x > 0 ? "up" : "down") + '">' + (x > 0 ? "▲" : "▼") + Math.abs(x).toFixed(Math.abs(x) >= 10 ? 0 : 1) + "</span>";
-  }
-  function pmWeek(id, p) {   // 和 7 天前比（伺服器自己累積的每日機率）
-    var h = ((PM.j || {}).hist || {})[id]; if (!h || h.length < 2) return null;
-    var cut = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10), base = null;
-    h.forEach(function (r) { if (r[0] <= cut) base = r; });
-    if (!base) base = h[0];
-    return base[0] === h[h.length - 1][0] ? null : p - base[1];
-  }
-  function pmLabel(m) { return m.lz && m.lz !== m.l ? esc(m.lz) + "<small>" + esc(m.l) + "</small>" : esc(m.l); }
-  function pmLines(svg, series) {
-    var W = 420, H = 200, L = 34, R = 12, T = 10, B = 24, all = [];
-    series.forEach(function (s) { s.pts.forEach(function (p) { all.push(p[0]); }); });
-    if (all.length < 4) { svg.innerHTML = '<text x="210" y="100" text-anchor="middle" fill="var(--muted)" font-size="13">走勢資料還不夠</text>'; return; }
-    var t0 = Math.min.apply(null, all), t1 = Math.max.apply(null, all);
-    function X(t) { return L + (W - L - R) * (t - t0) / Math.max(1, t1 - t0); }
-    function Y(v) { return T + (H - T - B) * (1 - v / 100); }
-    var g = "";
-    [0, 25, 50, 75, 100].forEach(function (v) { g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="var(--line)"/><text x="' + (L - 5) + '" y="' + (Y(v) + 4) + '" text-anchor="end" font-size="10.5" fill="var(--muted)" ' + MONO + ">" + v + "%</text>"; });
-    var months = (t1 - t0) / 86400 / 30, step = months > 18 ? 3 : months > 7 ? 2 : 1, lastM = "";
-    for (var t = t0; t <= t1; t += 86400) {
-      var d = new Date(t * 1000), m = d.getUTCFullYear() + "/" + (d.getUTCMonth() + 1);
-      if (m !== lastM) { if (lastM && d.getUTCMonth() % step === 0) g += '<text x="' + X(t).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="10.5" fill="var(--muted)" ' + MONO + ">" + (d.getUTCMonth() === 0 ? d.getUTCFullYear() : (d.getUTCMonth() + 1) + "月") + "</text>"; lastM = m; }
-    }
-    series.forEach(function (s) {
-      var dd = s.pts.map(function (p, i) { return (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(p[1]).toFixed(1); }).join("");
-      var lp = s.pts[s.pts.length - 1];
-      g += '<path d="' + dd + '" fill="none" stroke="' + s.color + '" stroke-width="2" stroke-linejoin="round"/><circle cx="' + X(lp[0]).toFixed(1) + '" cy="' + Y(lp[1]).toFixed(1) + '" r="3.5" fill="' + s.color + '"/>';
-    });
-    svg.innerHTML = g;
-  }
-  function pmCard(e) {
-    var rows = e.m.map(function (m) {
-      return '<div class="pmrow"><span class="lb">' + pmLabel(m) + '</span><span class="pc">' + pmPct(m.p) + '</span><span class="dc">' + pmChg(m.d1) + '</span><div class="pmbar"><i style="width:' + Math.max(0.5, Math.min(100, m.p)) + '%"></i></div></div>';
-    });
-    var head = rows.slice(0, 5).join(""), more = rows.slice(5).join("");
-    var catName = ((PM.j.cats || []).filter(function (c) { return c[0] === e.cat; })[0] || [0, ""])[1];
-    return '<div class="panel pmcard"><div class="hd"><div><div class="tt">' + esc(e.tz || e.t) + "</div>" + (e.tz && e.tz !== e.t ? '<div class="en">' + esc(e.t) + "</div>" : "") + '</div><span class="cat ' + e.cat + '">' + esc(catName) + "</span></div>" +
-      '<div class="meta">' + (e.end ? "截止 " + e.end.replace(/-/g, "/") + "・" : "") + "總交易量 " + pmVol(e.vol) + (e.v24 ? "・24 小時 " + pmVol(e.v24) : "") + "</div>" +
-      '<div class="pmrow" style="border-top:none;padding-top:0"><span class="small muted">選項</span><span class="small muted" style="text-align:right">機率</span><span class="small muted" style="text-align:right">1 天</span></div>' +
-      head + (more ? "<details><summary>看全部 " + e.m.length + " 個選項" + (e.n > e.m.length ? "（共 " + e.n + " 個，只列機率較高的）" : "") + "</summary>" + more + "</details>" : "") +
-      "</div>";
-  }
-  function renderPM() {
-    if (!PM.j) {
-      if (!PM.loading) { PM.loading = true; getJSON("data/polymarket.json?t=" + Date.now()).then(function (j) { PM.j = j || { ev: [] }; renderPM(); }); }
-      $("pmEmpty").hidden = false; $("pmEmpty").textContent = "讀取中…"; return;
-    }
-    var j = PM.j, ev = j.ev || [];
-    $("pmEmpty").hidden = ev.length > 0; $("pmBody").hidden = !ev.length;
-    if (!ev.length) { $("pmEmpty").textContent = "還沒有預測市場資料。伺服器下一次更新完成後就會出現。"; return; }
-    $("pmAt").textContent = j.at ? "更新 " + j.at.slice(5, 16).replace("T", " ").replace("-", "/") : "";
-    // AI 泡沫
-    var bub = ev.filter(function (e) { return e.slug === "ai-bubble-burst-by"; })[0];
-    $("pmBubble").hidden = $("pmCondPanel").hidden = !bub;
-    if (bub) {
-      var mt = function (m) { var t = Date.parse(m.l); return isFinite(t) ? t : Date.parse(m.end || "2100-01-01"); };
-      var ms = bub.m.slice().sort(function (a, b) { return mt(a) - mt(b); }).filter(function (m) { return mt(m) >= Date.now() - 86400000; });
-      var nm = function (m) { var t = mt(m); return isFinite(t) && Date.parse(m.l) ? new Date(t).getFullYear() + "/" + (new Date(t).getMonth() + 1) + "/" + new Date(t).getDate() : (m.lz || m.l); };
-      var cols = ["#ff4f5e", "#f2c14e", "#5cc8ff"];
-      $("pmBubble").innerHTML = '<div class="pmt">AI 泡沫破裂機率</div><div class="pms">Polymarket「' + esc(bub.t) + '」・總交易量 ' + pmVol(bub.vol) + '</div><div class="pmbig">' +
-        ms.slice(0, 2).map(function (m, i) { var w = pmWeek(m.id, m.p); return '<div><div class="k" style="color:' + cols[i] + '">' + esc(nm(m)) + " 前</div><div class=\"v\">" + pmPct(m.p) + '</div><div class="c">1 天 ' + pmChg(m.d1) + "　7 天 " + pmChg(w) + "</div></div>"; }).join("") +
-        '</div><svg class="chart" id="pmBubC" viewBox="0 0 420 200" role="img" aria-label="AI 泡沫破裂機率走勢"></svg><div class="legend">' +
-        ms.slice(0, 2).map(function (m, i) { return '<span><i style="background:' + cols[i] + '"></i>' + esc(nm(m)) + " 前</span>"; }).join("") + "</div>";
-      pmLines($("pmBubC"), ms.slice(0, 2).map(function (m, i) { return { color: cols[i], pts: ((j.curves || {})[m.id] || []).map(function (r) { return [r[0], r[1]]; }) }; }).filter(function (s) { return s.pts.length; }));
-      var cr = ((j.cond || {}).rows || []);
-      var stockHit = cr.filter(function (r) { return r[0] !== "NVDA" && r[0] !== "SOXX" && r[8] >= r[2]; });
-      var nvHit = cr.some(function (r) { return r[0] === "NVDA" && r[8] >= r[2]; }), sxHit = cr.some(function (r) { return r[0] === "SOXX" && r[8] >= r[2]; });
-      var hits = (nvHit ? 1 : 0) + (sxHit ? 1 : 0) + (stockHit.length ? 1 : 0);
-      $("pmCond").innerHTML = '<p class="small" style="margin:4px 0 8px">規則：<b>同一段 90 天內</b>，下面 6 項至少發生 <b>3 項</b>才算「泡沫破裂」。股價類目前達成 <b class="' + (hits ? "pmok" : "") + '">' + hits + " 項</b>（以近 90 天最深跌幅估算，正式以 Polymarket 判定為準）。</p>" +
-        '<table class="pmcond"><thead><tr><th>條件</th><th style="text-align:right">門檻</th><th style="text-align:right">現在離高點</th><th style="text-align:right">90 天最深</th></tr></thead><tbody>' +
-        cr.map(function (r, i) {
-          var ok = r[8] >= r[2];
-          return (i === 2 ? '<tr><td colspan="4" class="small muted" style="padding-top:10px">③ 硬體供應商任一家跌 50%（算 1 項）</td></tr>' : "") + "<tr><td>" + (r[0] === "NVDA" ? "① " : r[0] === "SOXX" ? "② " : "") + esc(r[1]) + '<div class="small muted">高點 ' + r[3].slice(0, 7).replace("-", "/") + "・" + r[4].toFixed(1) + '</div></td><td class="n">−' + r[2] + '%</td><td class="n">−' + r[7].toFixed(1) + '%</td><td class="n ' + (ok ? "pmok" : "pmno") + '">−' + r[8].toFixed(1) + "%" + (ok ? " ✓" : "") + "</td></tr>";
-        }).join("") +
-        '<tr><td colspan="4" class="small muted" style="padding-top:10px">非股價條件（伺服器無法自動判斷，請看新聞）</td></tr><tr><td colspan="4">④ OpenAI 或 Anthropic 宣告破產<br>⑤ OpenAI 被收購<br>⑥ H100 雲端租金連續 5 天 ≤ 每小時 1 美元</td></tr></tbody></table>' +
-        (cr.length ? "" : '<p class="small muted">股價資料還沒抓到，下一次更新後出現。</p>');
-    }
-    // 輝達市值
-    var nv = ev.filter(function (e) { return e.slug === "nvidias-market-cap-end-of-2026"; })[0];
-    $("pmNv").hidden = !nv;
-    if (nv) $("pmNv").innerHTML = '<div class="pmt">輝達 2026 年底市值落在哪？</div><div class="pms">1T＝1 兆美元（約新台幣 32 兆）・總交易量 ' + pmVol(nv.vol) + "</div>" +
-      nv.m.map(function (m) { return '<div class="pmrow"><span class="lb">' + esc(m.l.replace(/\$/g, "").replace(/T/g, " 兆美元").replace("+", " 以上").replace("<", "低於 ").replace(/-/g, "–")) + '</span><span class="pc">' + pmPct(m.p) + '</span><span class="dc">' + pmChg(m.d1) + '</span><div class="pmbar"><i style="width:' + Math.max(0.5, m.p) + '%"></i></div></div>'; }).join("");
-    // 類別
-    var PIN = { "ai-bubble-burst-by": 1, "nvidias-market-cap-end-of-2026": 1 };
-    ev = ev.filter(function (e) { return !PIN[e.slug]; });
-    var cats = [["all", "全部"]].concat(j.cats || []).filter(function (c) { return c[0] === "all" || ev.some(function (e) { return e.cat === c[0]; }); });
-    if (!cats.some(function (c) { return c[0] === PM.c; })) PM.c = "all";
-    $("pmChips").innerHTML = cats.map(function (c) { var n = c[0] === "all" ? ev.length : ev.filter(function (e) { return e.cat === c[0]; }).length; return '<button role="tab" data-c="' + c[0] + '" aria-selected="' + (c[0] === PM.c) + '">' + esc(c[1]) + " " + n + "</button>"; }).join("");
-    var q = ($("pmQ").value || "").trim().toLowerCase();
-    var list = ev.filter(function (e) {
-      if (PM.c !== "all" && e.cat !== PM.c) return false;
-      if (q) { var hay = (e.t + " " + (e.tz || "") + " " + e.m.map(function (m) { return m.l + " " + (m.lz || ""); }).join(" ")).toLowerCase(); if (hay.indexOf(q) < 0) return false; }
-      return true;
-    });
-    $("pmList").innerHTML = list.map(pmCard).join("") || '<div class="panel muted">' + (q ? "找不到「" + esc(q) + "」" : "這一類目前沒有題目") + "</div>";
-  }
-  $("pmChips").addEventListener("click", function (e) { var b = e.target.closest("button[data-c]"); if (!b) return; PM.c = b.getAttribute("data-c"); LS.set("beat0050.pmc", PM.c); renderPM(); });
-  $("pmQ").addEventListener("input", function () { clearTimeout(PM.qt); PM.qt = setTimeout(renderPM, 250); });
 
   /* ---------- 富果：前 30 大權值股即時貢獻（GitHub 盤中資料沒到時的備援） ---------- */
   function fgContrib() {
