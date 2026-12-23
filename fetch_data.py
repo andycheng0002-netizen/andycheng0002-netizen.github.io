@@ -15,6 +15,7 @@ import os
 import re
 import sys
 import time
+import urllib.parse
 import urllib.request
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -2407,6 +2408,156 @@ def update_polymarket():
     print(f"Polymarket：{len(out)} 個題目、走勢 {len(curves)} 條、股價條件 {len((cond or {}).get('rows') or [])} 檔", flush=True)
 
 
+# ---------- 美股指數本益比（用成分股自己算，每天一筆累積） ----------
+US_PE_MEMBERS = {
+    "dji": "AAPL AMGN AMZN AXP BA CAT CRM CSCO CVX DIS GS HD HON IBM JNJ JPM KO MCD MMM MRK MSFT NKE NVDA PG SHW TRV UNH V VZ WMT",
+    "sox": "NVDA AVGO AMD TSM ASML QCOM TXN MU AMAT LRCX KLAC ADI INTC MRVL NXPI MCHP ON MPWR ARM TER ENTG SWKS COHR LSCC MKSI AMKR GFS RMBS ONTO ALAB",
+    "ndx": ("AAPL MSFT NVDA AMZN GOOGL GOOG META AVGO TSLA COST NFLX PLTR AMD CSCO TMUS ASML AZN LIN PEP ISRG INTU TXN QCOM "
+            "AMGN BKNG ADBE AMAT SHOP PDD GILD HON ARM MU LRCX PANW ADP CMCSA KLAC APP ADI MELI CRWD SBUX INTC VRTX CEG DASH "
+            "MSTR CDNS SNPS ORLY CTAS ABNB MDLZ FTNT MAR MRVL PYPL ADSK WDAY REGN ROP CSX AEP AXON MNST NXPI CHTR PCAR FAST "
+            "IDXX PAYX TTWO ROST KDP EA DDOG ZS XEL BKR CPRT VRSK EXC FANG CCEP TEAM KHC CTSH GEHC ODFL MCHP LULU CSGP DXCM "
+            "TTD ANSS ON BIIB CDW WBD GFS MDB TRI")
+}
+US_PE_NAMES = {"dji": "道瓊", "sox": "費城半導體", "ndx": "那斯達克 100"}
+
+
+def _yahoo_session():
+    """Yahoo 報價要先拿 cookie 和 crumb（不需要帳號）"""
+    import http.cookiejar
+    cj = http.cookiejar.CookieJar()
+    op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
+    hd = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+          "Accept": "*/*", "Accept-Language": "en-US,en;q=0.9"}
+    for u in ("https://fc.yahoo.com", "https://finance.yahoo.com/"):
+        try:
+            op.open(urllib.request.Request(u, headers=hd), timeout=20).read()
+        except Exception:
+            pass
+        try:
+            crumb = op.open(urllib.request.Request("https://query2.finance.yahoo.com/v1/test/getcrumb", headers=hd), timeout=20).read().decode().strip()
+            if crumb and len(crumb) < 40 and "<" not in crumb:
+                return op, hd, crumb
+        except Exception as e:
+            print(f"  Yahoo crumb 失敗：{e}", flush=True)
+        time.sleep(2)
+    return None, hd, None
+
+
+def _yahoo_quotes(symbols):
+    op, hd, crumb = _yahoo_session()
+    if not crumb:
+        return {}
+    out = {}
+    fields = "regularMarketPrice,marketCap,trailingPE,forwardPE,epsTrailingTwelveMonths,epsForward,shortName"
+    syms = sorted(set(symbols))
+    for i in range(0, len(syms), 50):
+        part = ",".join(syms[i:i + 50])
+        url = f"https://query2.finance.yahoo.com/v7/finance/quote?symbols={urllib.parse.quote(part)}&fields={fields}&crumb={urllib.parse.quote(crumb)}"
+        for attempt in range(3):
+            try:
+                j = json.loads(op.open(urllib.request.Request(url, headers=hd), timeout=30).read().decode())
+                for q in (j.get("quoteResponse") or {}).get("result") or []:
+                    out[q.get("symbol")] = q
+                break
+            except Exception as e:
+                print(f"  Yahoo 報價第 {attempt + 1} 次失敗：{e}", flush=True)
+                time.sleep(5 * (attempt + 1))
+        time.sleep(1.5)
+    return out
+
+
+def _sox_weights(caps):
+    """費半權重規則（約）：前 3 大上限 12%／10%／8%，其餘 4%，超出部分按市值分給其他成分股"""
+    order = sorted(caps, key=lambda k: -caps[k])
+    limit = {k: (0.12 if i == 0 else 0.10 if i == 1 else 0.08 if i == 2 else 0.04) for i, k in enumerate(order)}
+    w = {k: caps[k] / sum(caps.values()) for k in order}
+    for _ in range(30):
+        over = {k: w[k] - limit[k] for k in order if w[k] > limit[k] + 1e-9}
+        if not over:
+            break
+        free = [k for k in order if w[k] < limit[k] - 1e-9]
+        if not free:
+            break
+        extra = sum(over.values())
+        for k in over:
+            w[k] = limit[k]
+        tot = sum(w[k] for k in free)
+        for k in free:
+            w[k] += extra * w[k] / tot
+    return w
+
+
+def update_us_pe():
+    import urllib.parse
+    path = os.path.join(DATA, "us_pe.json")
+    old = {}
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as fh:
+            old = json.load(fh)
+    now = dt.datetime.now(TPE)
+    if old.get("at") and (now - dt.datetime.fromisoformat(old["at"])).total_seconds() < 6 * 3600:
+        print("美股本益比：6 小時內已更新過", flush=True)
+        return
+    members = {k: v.split() for k, v in US_PE_MEMBERS.items()}
+    q = _yahoo_quotes([s for v in members.values() for s in v])
+    if len(q) < 60:
+        print(f"美股本益比：Yahoo 報價只拿到 {len(q)} 檔（保留舊資料）", flush=True)
+        return
+    day = dt.datetime.now(dt.timezone(dt.timedelta(hours=-5))).date().isoformat()   # 美東日期
+    idx = old.get("idx", {})
+    log = []
+    for key, syms in members.items():
+        rows = []
+        for s_ in syms:
+            r = q.get(s_)
+            if not r:
+                continue
+            px_, cap = r.get("regularMarketPrice"), r.get("marketCap")
+            eps, feps = r.get("epsTrailingTwelveMonths"), r.get("epsForward")
+            if not px_ or not cap:
+                continue
+            rows.append((s_, float(px_), float(cap), eps, feps))
+        if key == "ndx":   # GOOG／GOOGL 只算一次
+            rows = [r for r in rows if r[0] != "GOOG"]
+        if len(rows) < len(syms) * 0.7:
+            log.append(f"{US_PE_NAMES[key]} 只有 {len(rows)} 檔，略過")
+            continue
+        loss = sum(1 for r in rows if r[3] is None or r[3] <= 0)
+        if key == "dji":   # 道瓊是股價加權：本益比＝成分股股價合計 ÷ 每股盈餘合計
+            se = sum(r[3] for r in rows if r[3] is not None)
+            sf = sum(r[4] for r in rows if r[4] is not None)
+            sp = sum(r[1] for r in rows if r[3] is not None)
+            spf = sum(r[1] for r in rows if r[4] is not None)
+            pe = sp / se if se > 0 else None
+            fpe = spf / sf if sf > 0 else None
+        else:              # 市值加權（費半照它的權重上限），有獲利的公司：本益比＝1 ÷ 加權盈餘殖利率
+            w = _sox_weights({r[0]: r[2] for r in rows}) if key == "sox" else {r[0]: r[2] for r in rows}
+            def agg(col):
+                pos = [r for r in rows if r[col] is not None and r[col] > 0]
+                tw = sum(w[r[0]] for r in pos)
+                ey = sum(w[r[0]] * (r[col] / r[1]) for r in pos)
+                return tw / ey if ey > 0 else None
+            pe, fpe = agg(3), agg(4)
+        if not pe or pe <= 0 or pe > 200:
+            log.append(f"{US_PE_NAMES[key]} 算不出來")
+            continue
+        it = idx.setdefault(key, {"hist": []})
+        h = it["hist"]
+        rec = [day, round(pe, 2), round(fpe, 2) if fpe else None]
+        if h and h[-1][0] == day:
+            h[-1] = rec
+        else:
+            h.append(rec)
+        del h[:-2000]
+        it.update({"pe": rec[1], "fpe": rec[2], "n": len(rows), "loss": loss, "of": len(syms) - (1 if key == "ndx" else 0)})
+        log.append(f"{US_PE_NAMES[key]} {rec[1]} 倍（預估 {rec[2]}，{len(rows)} 檔）")
+    if not log:
+        return
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump({"at": now.isoformat(timespec="seconds"), "idx": idx}, fh, ensure_ascii=False, separators=(",", ":"))
+    print("美股本益比：" + "；".join(log), flush=True)
+
+
 def main():
     os.makedirs(DATA, exist_ok=True)
     if "--live" in sys.argv:
@@ -2427,6 +2578,10 @@ def main():
             update_valuation()
         except Exception as e:
             print(f"估值資料略過：{e}", flush=True)
+        try:
+            update_us_pe()
+        except Exception as e:
+            print(f"美股本益比略過：{e}", flush=True)
         try:
             update_news()
         except Exception as e:
@@ -2465,7 +2620,7 @@ def main():
     last_trade = dt.date.fromisoformat(max(closes)) if closes else None
     for step in (lambda: build_contrib(closes, update_shares()), lambda: update_futures(today, last_trade),
                  lambda: update_monthly(sorted(closes), today), lambda: update_us_margin(closes),
-                 lambda: update_pe(closes, today), update_valuation, update_news, update_rates, update_polymarket):
+                 lambda: update_pe(closes, today), update_valuation, update_us_pe, update_news, update_rates, update_polymarket):
         try:
             step()
         except Exception as e:  # 單一功能失敗不影響其他資料
