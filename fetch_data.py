@@ -2047,6 +2047,28 @@ def spx_pe_history():
     return {k: v for k, v in out.items() if k >= "1990-01"}, src
 
 
+def cape_history():
+    """標普 500 席勒本益比 CAPE（月，1881 年起）：multpl.com，抓不到就用 GitHub 上 Shiller 資料的 PE10 欄位。"""
+    out, src = {}, ""
+    raw = get_bytes("https://www.multpl.com/shiller-pe/table/by-month", tries=2)
+    if raw:
+        out = parse_multpl(raw.decode("utf-8", "ignore"))
+        src = "multpl" if len(out) > 500 else ""
+    if len(out) < 500:
+        raw = get_bytes("https://raw.githubusercontent.com/datasets/s-and-p-500/main/data/data.csv", tries=2)
+        if raw:
+            lines = raw.decode("utf-8", "ignore").splitlines()
+            h = [x.strip() for x in lines[0].split(",")]
+            if "PE10" in h:
+                i = h.index("PE10")
+                for line in lines[1:]:
+                    p_ = line.split(",")
+                    if len(p_) > i and num(p_[i]):
+                        out[p_[0][:7]] = round(num(p_[i]), 2)
+                src = "Shiller" if out else ""
+    return {k: v for k, v in out.items() if k >= "1881-01" and 3 < v < 80}, src
+
+
 def update_valuation():
     path = os.path.join(DATA, "valuation.json")
     old = {}
@@ -2054,7 +2076,7 @@ def update_valuation():
         with open(path, encoding="utf-8") as fh:
             old = json.load(fh)
     today = dt.datetime.now(TPE).date().isoformat()
-    if old.get("checked") == today and all(old.get("px", {}).get(k) for k in VAL_SYMS if k != "vix") and old.get("vix"):
+    if old.get("checked") == today and all(old.get("px", {}).get(k) for k in VAL_SYMS if k != "vix") and old.get("vix") and old.get("cape"):
         print("估值資料：今天已更新過", flush=True)
         return
     px, log = dict(old.get("px", {})), []
@@ -2087,9 +2109,12 @@ def update_valuation():
     pe, src = spx_pe_history()
     spx_pe = [[k, v] for k, v in sorted(pe.items())] if pe else old.get("spx_pe", [])
     log.append(f"標普本益比 {len(spx_pe)} 個月（{'、'.join(src) or '沿用舊資料'}）")
+    cp, csrc = cape_history()
+    cape = [[k, v] for k, v in sorted(cp.items())] if len(cp) > 500 else old.get("cape", [])
+    log.append(f"席勒本益比 {len(cape)} 個月（{csrc or '沿用舊資料'}）")
     complete = all(px.get(k) for k in VAL_SYMS if k != "vix") and vix and spx_pe
     out = {"checked": today if complete else None, "updated": dt.datetime.now(TPE).strftime("%Y-%m-%d %H:%M"),
-           "vix": vix, "px": px, "spx_pe": spx_pe, "btc_mayer": mayer}
+           "vix": vix, "px": px, "spx_pe": spx_pe, "cape": cape, "btc_mayer": mayer}
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(out, fh, ensure_ascii=False, separators=(",", ":"))
     print("估值資料：" + "；".join(log), flush=True)
