@@ -520,6 +520,9 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
 .pmcard details summary { font-size: 12.5px; color: var(--muted); padding: 6px 0 0; cursor: pointer; }
 .pmcard .cat { font-size: 11.5px; font-weight: 700; padding: 1px 8px; border-radius: 999px; white-space: nowrap; flex: none; }
 .pmcard a.go2 { font-size: 12.5px; color: var(--accent); }
+.pemode { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin: 0 0 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+.pemode button { font: inherit; font-size: 14px; padding: 8px 6px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); }
+.pemode button[aria-selected="true"] { background: var(--accent); color: #06121f; font-weight: 700; }
 .pehelpbar { display: flex; justify-content: space-between; align-items: center; margin: 0 2px 8px; }
 #peHelpBtn { font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
 .pehelpbox { max-height: 86vh; overflow-y: auto; }
@@ -803,12 +806,12 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
         <button role="tab" data-m="twse">上市</button>
         <button role="tab" data-m="otc">上櫃</button>
         <button role="tab" data-m="spx">標普500</button>
-        <button role="tab" data-m="cape">席勒CAPE</button>
         <button role="tab" data-m="ixic">那斯達克</button>
         <button role="tab" data-m="dji">道瓊</button>
         <button role="tab" data-m="sox">費半</button>
         <button role="tab" data-m="btc">比特幣</button>
       </div>
+      <div class="pemode" role="tablist" aria-label="本益比種類"><button type="button" role="tab" data-k="pe">一般本益比</button><button type="button" role="tab" data-k="cape">席勒本益比（CAPE）</button></div>
       <div class="pehero" id="peHero"></div>
       <div class="panel" id="peUSPanel" hidden>
         <div class="label" style="margin-bottom:6px">美股本益比一覽</div>
@@ -1128,7 +1131,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
       <li><b>CAPE 適合看未來 10 年左右的長期報酬：</b>CAPE 越高，之後 10 年的平均報酬通常越低。</li>
       <li><b>它不能用來抓短期買賣點。</b>CAPE 可以在高檔停留好幾年，例如 2017～2021 年一直偏高，股市照樣上漲。</li>
       <li>科技公司獲利成長快、會計方式也和以前不同，有人認為現在的 CAPE 會「天生偏高」，不能直接和 100 年前比。</li>
-      <li>CAPE 的便宜／合理／昂貴是用 1881 年以來全部資料的第 20／50／80 百分位，所以近 30 年大多落在「昂貴」。</li>
+      <li>每一頁都可以用上方「一般本益比／席勒本益比」切換。標普 500 的便宜／合理／昂貴用 1881 年以來的資料，所以近 30 年大多落在「昂貴」；台股資料從 2016 年起，席勒本益比先用 5 年以上的平均盈餘，滿 10 年後才是標準算法。</li><li>那斯達克、道瓊、費半沒有可以免費取得的 10 年盈餘歷史，比特幣沒有獲利，所以這幾頁沒有席勒本益比。</li>
     </ul>
     <h3>其他本益比怎麼看</h3>
     <ul class="small">
@@ -3767,7 +3770,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
 
 
   /* ---------- 本益比：大盤／櫃買／個股 ---------- */
-  var PE = { d: null, v: null, m: ["twse", "otc", "spx", "cape", "ixic", "dji", "sox", "btc"].indexOf(LS.get("beat0050.pem")) >= 0 ? LS.get("beat0050.pem") : "twse" };
+  var PE = { d: null, v: null, k: LS.get("beat0050.pek") === "cape" || LS.get("beat0050.pem") === "cape" ? "cape" : "pe", m: LS.get("beat0050.pem") === "cape" ? "spx" : ["twse", "otc", "spx", "ixic", "dji", "sox", "btc"].indexOf(LS.get("beat0050.pem")) >= 0 ? LS.get("beat0050.pem") : "twse" };
   var PE_NM = { twse: "上市（加權指數）", otc: "上櫃（櫃買）", spx: "標普 500", cape: "標普 500", ixic: "那斯達克", dji: "道瓊", sox: "費城半導體", btc: "比特幣" };
   function peZone(v, lo, mid, hi) {
     if (v == null) return ["", "—"];
@@ -3919,11 +3922,15 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
 
   function setPEPane() {
     document.querySelectorAll(".pem button").forEach(function (b) { b.setAttribute("aria-selected", b.getAttribute("data-m") === PE.m); });
+    document.querySelectorAll(".pemode button").forEach(function (b) { b.setAttribute("aria-selected", b.getAttribute("data-k") === PE.k); });
     if (PE.d && PE.v) return renderPE();
     Promise.all([getJSON("data/pe_market.json?t=" + Date.now()), getJSON("data/valuation.json?t=" + Date.now()), getJSON("data/us_pe.json?t=" + Date.now())]).then(function (a) { PE.d = a[0] || {}; PE.v = a[1] || {}; PE.u = a[2] || {}; renderPE(); });
   }
   document.querySelectorAll(".pem button").forEach(function (b) {
     b.addEventListener("click", function () { PE.m = b.getAttribute("data-m"); LS.set("beat0050.pem", PE.m); setPEPane(); });
+  });
+  document.querySelectorAll(".pemode button").forEach(function (b) {
+    b.addEventListener("click", function () { PE.k = b.getAttribute("data-k"); LS.set("beat0050.pek", PE.k); setPEPane(); });
   });
   $("peVix").addEventListener("change", function () { LS.set("beat0050.pevix", this.checked ? "1" : "0"); renderPE(); });
   $("peVix").checked = LS.get("beat0050.pevix") !== "0";
@@ -3932,16 +3939,12 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
   }
   // 依市場整理成 {main:[[ym, 值]], price:[[ym, 價]], kind:"pe"|"mayer"|"px", bands}
   function peSeries(m) {
+    if (PE.k === "cape") return capeSeries(m);
     var d = PE.d || {}, v = PE.v || {}, px = (v.px || {});
     function toMap(arr) { var o = {}; (arr || []).forEach(function (r) { o[r[0].slice(0, 7)] = r[1]; }); return o; }
     if (m === "twse" || m === "otc") {
       var ser = d[m] || [], bd = m === "twse" ? d.bt : d.bo;
       return { kind: "pe", main: ser.map(function (r) { return [r[0], r[1]]; }), price: m === "twse" ? ser.filter(function (r) { return r[2]; }).map(function (r) { return [r[0], r[2]]; }) : [], bands: bd && { low: bd.low, mid: bd.mid, high: bd.high, min: bd.min, max: bd.max, from: bd.from, n: bd.n } };
-    }
-    if (m === "cape") {   // 席勒本益比：1881 年起全部歷史
-      var cp = v.cape || [], cx = cp.map(function (r) { return r[1]; }), spm = toMap(px.spx);
-      return { kind: "pe", main: cp, price: cp.filter(function (r) { return spm[r[0]]; }).map(function (r) { return [r[0], spm[r[0]]]; }),
-        bands: cx.length > 12 ? { low: pctl(cx, 0.2), mid: pctl(cx, 0.5), high: pctl(cx, 0.8), min: Math.min.apply(null, cx), max: Math.max.apply(null, cx), from: cp[0][0], n: cx.length } : null };
     }
     if (m === "spx" || m === "btc") {
       var main = m === "spx" ? (v.spx_pe || []) : (v.btc_mayer || []), cut = main.length ? (m === "spx" ? "1996-01" : "2011-01") : "";
@@ -3958,46 +3961,80 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
     }
     return { kind: "px", us: U, main: (px[m] || []).filter(function (r) { return r[0] >= "1990-01"; }), price: px[m] || [], bands: null };
   }
+  // 席勒本益比：股價 ÷ 過去 10 年平均每股盈餘（台股資料從 2016 年起，不足 10 年時用現有年數，至少 5 年）
+  function capeSeries(m) {
+    var d = PE.d || {}, v = PE.v || {}, px = v.px || {};
+    function toMap(arr) { var o = {}; (arr || []).forEach(function (r) { o[r[0].slice(0, 7)] = r[1]; }); return o; }
+    function bands(xs, from) { return xs.length > 12 ? { low: pctl(xs, 0.2), mid: pctl(xs, 0.5), high: pctl(xs, 0.8), min: Math.min.apply(null, xs), max: Math.max.apply(null, xs), from: from, n: xs.length } : null; }
+    if (m === "spx") {
+      var cp = v.cape || [], spm = toMap(px.spx);
+      return { kind: "pe", cape: true, yrs: 10, main: cp, price: cp.filter(function (r) { return spm[r[0]]; }).map(function (r) { return [r[0], spm[r[0]]]; }), bands: bands(cp.map(function (r) { return r[1]; }), cp.length ? cp[0][0] : ""), plain: ((v.spx_pe || []).slice(-1)[0] || [])[1] };
+    }
+    if (m === "twse" || m === "otc") {
+      var src = d[m] || [], idx = m === "otc" ? toMap(px.twoii) : null, byM = {};
+      src.forEach(function (r) { var p = m === "otc" ? idx[r[0].slice(0, 7)] : r[2]; if (r[1] > 0 && p) byM[r[0].slice(0, 7)] = [r[0], r[1], p]; });
+      var rows = Object.keys(byM).sort().map(function (k) { return byM[k]; }), out = [], yrs = 0;
+      rows.forEach(function (r, i) {
+        var w = rows.slice(Math.max(0, i - 119), i + 1);
+        if (w.length < 60) return;
+        var avg = w.reduce(function (s2, x) { return s2 + x[2] / x[1]; }, 0) / w.length;
+        out.push([r[0], +(r[2] / avg).toFixed(2)]); yrs = Math.round(w.length / 12);
+      });
+      if (!out.length) return { kind: "none", main: [], msg: (m === "otc" && !px.twoii ? "上櫃需要櫃買指數資料，伺服器下一次更新後會補上。" : "台股本益比資料從 2016 年起，至少要 5 年才能算席勒本益比，資料還不夠。") };
+      var plain = (src[src.length - 1] || [])[1];
+      return { kind: "pe", cape: true, yrs: yrs, main: out, price: out.map(function (r) { return [r[0], byM[r[0].slice(0, 7)][2]]; }), bands: bands(out.map(function (r) { return r[1]; }), out[0][0]), plain: plain };
+    }
+    var why = { ixic: "那斯達克", dji: "道瓊", sox: "費半" }[m];
+    return { kind: "none", main: [], msg: why ? why + "沒有可以免費取得的 10 年盈餘歷史，算不出席勒本益比。可以切到「標普500」看美股整體的席勒本益比。" : "比特幣沒有獲利，沒有本益比，也沒有席勒本益比。請切回「一般本益比」看 Mayer 倍數。" };
+  }
   function usPE(m) { var k = { ixic: "ndx", dji: "dji", sox: "sox" }[m]; return k ? (((PE.u || {}).idx || {})[k] || null) : null; }
   var US_PE_REF = { ixic: "參考：那斯達克 100 在 2016–2025 年每年年底的本益比介於 20.8～39.7 倍，中位數約 28.4 倍（Siblis Research）。" };
   function renderUSPE() {
-    var m = PE.m, show = ["spx", "cape", "ixic", "dji", "sox"].indexOf(m) >= 0;
+    var m = PE.m, show = ["spx", "ixic", "dji", "sox"].indexOf(m) >= 0;
     $("peUSPanel").hidden = !show; if (!show) return;
     var sp = ((PE.v || {}).spx_pe || []), spl = sp[sp.length - 1];
     var rows = [["spx", "標普 500", spl ? spl[1] : null, null, spl ? spl[0].replace("-", "/") + " 月" : "", "multpl.com"]];
     var cpa = ((PE.v || {}).cape || []), cpl = cpa[cpa.length - 1];
-    if (cpl) rows.push(["cape", "標普 500 席勒（CAPE）", cpl[1], null, cpl[0].replace("-", "/") + " 月", "10 年平均盈餘"]);
+    if (cpl) rows.push(["spx-cape", "標普 500 席勒（CAPE）", cpl[1], null, cpl[0].replace("-", "/") + " 月", "10 年平均盈餘"]);
     [["ixic", "那斯達克 100"], ["dji", "道瓊"], ["sox", "費城半導體"]].forEach(function (x) {
       var U = usPE(x[0]); rows.push([x[0], x[1], U ? U.pe : null, U ? U.fpe : null, U && U.hist.length ? U.hist[U.hist.length - 1][0].slice(5).replace("-", "/") : "", U ? U.n + " 檔成分股" + (U.loss ? "（" + U.loss + " 檔虧損）" : "") : ""]);
     });
     $("peUS").innerHTML = '<table class="uspet"><thead><tr><th>指數</th><th class="n">本益比</th><th class="n">預估本益比</th><th>資料</th></tr></thead><tbody>' + rows.map(function (r) {
-      return '<tr data-m="' + r[0] + '"' + (r[0] === m ? ' class="on"' : "") + "><th>" + r[1] + '</th><td class="n"><b>' + (r[2] ? r[2].toFixed(1) : "—") + '</b></td><td class="n">' + (r[3] ? r[3].toFixed(1) : "—") + '</td><td class="small muted">' + esc(r[4]) + (r[5] ? "<br>" + esc(r[5]) : "") + "</td></tr>";
+      return '<tr data-m="' + r[0] + '"' + ((r[0] === "spx-cape" ? m === "spx" && PE.k === "cape" : r[0] === m && PE.k !== "cape") ? ' class="on"' : "") + "><th>" + r[1] + '</th><td class="n"><b>' + (r[2] ? r[2].toFixed(1) : "—") + '</b></td><td class="n">' + (r[3] ? r[3].toFixed(1) : "—") + '</td><td class="small muted">' + esc(r[4]) + (r[5] ? "<br>" + esc(r[5]) : "") + "</td></tr>";
     }).join("") + '</tbody></table><p class="small muted" style="margin:6px 0 0">本益比＝股價 ÷ 過去 12 個月每股盈餘；預估本益比＝股價 ÷ 分析師預估未來 12 個月每股盈餘。那斯達克、道瓊、費半由伺服器每天用成分股資料自己計算（虧損公司不計入，道瓊用股價加權），和官方或其他網站的數字可能差 1–3 倍。點一列可以切換。</p>';
   }
   $("peHelpBtn").addEventListener("click", function () { $("peHelp").hidden = false; });
   $("peHelpClose").addEventListener("click", function () { $("peHelp").hidden = true; });
   $("peHelp").addEventListener("click", function (e) { if (e.target === $("peHelp")) $("peHelp").hidden = true; });
-  $("peUS").addEventListener("click", function (e) { var tr = e.target.closest("tr[data-m]"); if (!tr) return; PE.m = tr.getAttribute("data-m"); LS.set("beat0050.pem", PE.m); setPEPane(); });
+  $("peUS").addEventListener("click", function (e) { var tr = e.target.closest("tr[data-m]"); if (!tr) return; var dm = tr.getAttribute("data-m"); PE.k = dm === "spx-cape" ? "cape" : "pe"; PE.m = dm === "spx-cape" ? "spx" : dm; LS.set("beat0050.pem", PE.m); LS.set("beat0050.pek", PE.k); setPEPane(); });
   function renderPE() {
     var m = PE.m, S = peSeries(m), bd = S.bands, nm = PE_NM[m], useVix = $("peVix").checked, vm = vixMap();
     var vnow = ((PE.v || {}).vix || []).filter(function (r) { return r[0] === "now"; })[0];
     var vchip = vnow ? '<span class="vixchip">VIX ' + (+vnow[2]).toFixed(1) + "・" + vixZone(vnow[2]) + "</span>" : "";
+    if (S.kind === "none") {
+      $("peHero").innerHTML = '<div class="label">' + nm + ' 席勒本益比</div><div class="muted" style="margin-top:6px">' + S.msg + "</div>";
+      ["peChart", "peIdx"].forEach(function (id) { $(id).innerHTML = ""; $(id + "I").innerHTML = ""; });
+      $("peChart").closest(".panel").hidden = true;
+      $("peIdxPanel").hidden = true; $("peVixPanel").hidden = true; $("peNote").textContent = ""; renderUSPE(); return;
+    }
+    $("peChart").closest(".panel").hidden = false;
     if (!S.main.length) {
-      $("peHero").innerHTML = '<div class="muted">' + nm + " 的資料還沒準備好。" + (m === "twse" || m === "otc" ? "伺服器第一次會補抓 2016 年以來的本益比（約 30–40 分鐘）。" : "美股與比特幣資料每天抓一次，下一次更新完成後就會出現。") + "</div>";
+      $("peHero").innerHTML = '<div class="muted">' + nm + (S.cape ? " 的席勒本益比" : "") + " 的資料還沒準備好。" + (m === "twse" || m === "otc" ? "伺服器第一次會補抓 2016 年以來的本益比（約 30–40 分鐘）。" : "美股與比特幣資料每天抓一次，下一次更新完成後就會出現。") + "</div>";
       ["peChart", "peIdx"].forEach(function (id) { $(id).innerHTML = ""; $(id + "I").innerHTML = ""; });
       $("peIdxPanel").hidden = true; $("peVixPanel").hidden = true; $("peNote").textContent = ""; renderUSPE(); return;
     }
     var last = S.main[S.main.length - 1], v = last[1];
     var unit = S.kind === "pe" ? "倍" : S.kind === "mayer" ? "倍（Mayer）" : "";
     var fmtV = S.kind === "mayer" ? function (x) { return x.toFixed(2); } : S.kind === "pe" ? function (x) { return x.toFixed(1); } : function (x) { return x >= 1000 ? Math.round(x).toLocaleString() : x.toFixed(1); };
-    var h = '<div class="label">' + nm + (S.kind === "pe" ? (m === "cape" ? " 席勒本益比（CAPE）" : " 本益比") : S.kind === "mayer" ? " 估值（價格 ÷ 200 日均線）" : " 指數") + "・" + last[0].replace(/-/g, "/").slice(0, 10) + "</div>";
+    var h = '<div class="label">' + nm + (S.kind === "pe" ? (S.cape ? " 席勒本益比（" + S.yrs + " 年平均盈餘）" : " 本益比") : S.kind === "mayer" ? " 估值（價格 ÷ 200 日均線）" : " 指數") + "・" + last[0].replace(/-/g, "/").slice(0, 10) + "</div>";
     if (bd) {
       var z = peZone(v, bd.low, bd.mid, bd.high), span = bd.max - bd.min || 1;
       var at = function (x) { return Math.max(0, Math.min(100, (x - bd.min) / span * 100)).toFixed(1) + "%"; };
       h += '<div class="top"><div class="big">' + fmtV(v) + "<small>" + unit + '</small></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><span class="pezone ' + z[0] + '">' + z[1] + "</span>" + vchip + "</div></div>" +
         '<div class="perange" style="--a:' + at(bd.low) + ";--b:" + at(bd.high) + '"><div class="trk"></div><div class="m" style="left:' + at(v) + '"></div>' +
         '<span class="lb" style="left:0;transform:none">' + fmtV(bd.min) + '</span><span class="lb" style="left:' + at(bd.low) + '">便宜 ' + fmtV(bd.low) + '</span><span class="lb" style="left:' + at(bd.high) + '">昂貴 ' + fmtV(bd.high) + '</span><span class="lb" style="right:0;left:auto;transform:none">' + fmtV(bd.max) + "</span></div>" +
-        '<div class="pebands"><div class="c"><span>便宜</span><b>' + fmtV(bd.low) + '</b></div><div><span>合理</span><b>' + fmtV(bd.mid) + '</b></div><div class="e"><span>昂貴</span><b>' + fmtV(bd.high) + "</b></div></div>";
+        '<div class="pebands"><div class="c"><span>便宜</span><b>' + fmtV(bd.low) + '</b></div><div><span>合理</span><b>' + fmtV(bd.mid) + '</b></div><div class="e"><span>昂貴</span><b>' + fmtV(bd.high) + "</b></div></div>" +
+        (S.cape && S.plain ? '<div class="small muted" style="margin-top:8px">對照：一般本益比 ' + (+S.plain).toFixed(1) + " 倍（只看過去 1 年盈餘）。差距大代表最近 1 年獲利比過去平均高或低很多。</div>" : "");
     } else if (S.us) {
       var U = S.us, uh = U.hist || [], ul = uh[uh.length - 1] || [], ipx = ((PE.v || {}).px || {})[m] || [], ipk = ipx.length ? Math.max.apply(null, ipx.map(function (r) { return r[1]; })) : 0, idd = ipx.length ? ipx[ipx.length - 1][1] / ipk - 1 : null;
       h = '<div class="label">' + (m === "ixic" ? "那斯達克 100" : nm) + " 本益比・" + (ul[0] || "").replace(/-/g, "/") + "</div>" +
@@ -4019,20 +4056,20 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
       if (bd) { r.lo = bd.low; r.mid = bd.mid; r.hi = bd.high; }
       return r;
     }
-    $("peChartT").textContent = m === "cape" ? "席勒本益比歷史走勢（1881 年起）" : S.kind === "pe" ? "本益比歷史走勢" : S.kind === "mayer" ? "Mayer 倍數歷史走勢" : "指數歷史走勢（對數刻度）";
+    $("peChartT").textContent = S.cape ? "席勒本益比歷史走勢（" + S.main[0][0].slice(0, 4) + " 年起）" : S.kind === "pe" ? "本益比歷史走勢" : S.kind === "mayer" ? "Mayer 倍數歷史走勢" : "指數歷史走勢（對數刻度）";
     $("peLg1").innerHTML = '<span><i style="background:var(--accent)"></i>' + (S.kind === "pe" ? "本益比" : S.kind === "mayer" ? "Mayer 倍數" : "指數") + "</span>" + (bd ? '<span><i class="dash" style="--c:var(--up)"></i>昂貴</span><span><i class="dash" style="--c:#fff"></i>合理</span><span><i class="dash" style="--c:var(--down)"></i>便宜</span>' : "") + (useVix ? '<span><i style="background:#ff9a3c"></i>VIX（右軸）</span><span><i style="background:#ff9a3c;opacity:.35;height:8px"></i>VIX ≥ 30 恐慌月</span>' : "");
-    zchart($("peChart"), { key: "m-" + m, rows: S.main.map(function (r) { return row(r[0], r[1]); }), vix: useVix, log: S.kind === "px", fmt: S.kind === "px" ? function (x) { return x >= 10000 ? Math.round(x / 1000) + "k" : Math.round(x); } : fmtV, vname: S.kind === "pe" ? "本益比" : S.kind === "mayer" ? "Mayer" : "指數", cap: S.kind === "pe" ? (m === "spx" || m === "cape" ? 50 : 60) : null });
+    zchart($("peChart"), { key: "m-" + m, rows: S.main.map(function (r) { return row(r[0], r[1]); }), vix: useVix, log: S.kind === "px", fmt: S.kind === "px" ? function (x) { return x >= 10000 ? Math.round(x / 1000) + "k" : Math.round(x); } : fmtV, vname: S.kind === "pe" ? "本益比" : S.kind === "mayer" ? "Mayer" : "指數", cap: S.kind === "pe" ? (m === "spx" ? 50 : 60) : null });
     // 價格河流圖
     var river = bd && S.price.length > 6;
     $("peIdxPanel").hidden = !river;
     if (river) {
       var mainMap = {}; S.main.forEach(function (r) { mainMap[r[0]] = r[1]; });
       var rows = S.price.filter(function (r) { return mainMap[r[0]]; }).map(function (r) { var e = r[1] / mainMap[r[0]]; var o = row(r[0], r[1]); o.lo = e * bd.low; o.mid = e * bd.mid; o.hi = e * bd.high; return o; });
-      $("peIdxT").textContent = (m === "twse" ? "加權指數" : m === "spx" || m === "cape" ? "標普 500" : m === "btc" ? "比特幣" : PE_NM[m]) + " vs 便宜／合理／昂貴" + (m === "btc" ? "價" : "指數");
+      $("peIdxT").textContent = (m === "twse" ? "加權指數" : m === "otc" ? "櫃買指數" : m === "spx" ? "標普 500" : m === "btc" ? "比特幣" : PE_NM[m]) + " vs 便宜／合理／昂貴" + (m === "btc" ? "價" : "指數");
       $("peLg2").innerHTML = '<span><i style="background:var(--accent)"></i>' + (m === "btc" ? "價格" : "指數") + '</span><span><i class="dash" style="--c:var(--up)"></i>昂貴</span><span><i class="dash" style="--c:#fff"></i>合理</span><span><i class="dash" style="--c:var(--down)"></i>便宜</span>';
-      zchart($("peIdx"), { key: "r-" + m, rows: rows, log: m === "btc" || m === "spx" || m === "cape", fmt: function (x) { return x >= 10000 ? Math.round(x / 1000) + "k" : Math.round(x); }, vname: m === "btc" ? "價格" : "指數" });
+      zchart($("peIdx"), { key: "r-" + m, rows: rows, log: m === "btc" || m === "spx", fmt: function (x) { return x >= 10000 ? Math.round(x / 1000) + "k" : Math.round(x); }, vname: m === "btc" ? "價格" : "指數" });
       var lr = rows[rows.length - 1];
-      $("peIdxNote").textContent = "目前換算：便宜 " + Math.round(lr.lo).toLocaleString() + "、合理 " + Math.round(lr.mid).toLocaleString() + "、昂貴 " + Math.round(lr.hi).toLocaleString() + "（月底 " + Math.round(lr.v).toLocaleString() + "）。" + (m === "btc" ? "＝200 日均線 × 便宜／合理／昂貴 Mayer 倍數。" : m === "cape" ? "＝過去 10 年平均獲利 × 便宜／合理／昂貴席勒本益比。" : "＝當時獲利 × 便宜／合理／昂貴本益比。");
+      $("peIdxNote").textContent = "目前換算：便宜 " + Math.round(lr.lo).toLocaleString() + "、合理 " + Math.round(lr.mid).toLocaleString() + "、昂貴 " + Math.round(lr.hi).toLocaleString() + "（月底 " + Math.round(lr.v).toLocaleString() + "）。" + (m === "btc" ? "＝200 日均線 × 便宜／合理／昂貴 Mayer 倍數。" : S.cape ? "＝過去 " + S.yrs + " 年平均獲利 × 便宜／合理／昂貴席勒本益比。" : "＝當時獲利 × 便宜／合理／昂貴本益比。");
     }
     // VIX 恐慌之後的表現
     var pxs = S.kind === "px" ? S.main : S.price, pm = {};
@@ -4057,7 +4094,7 @@ nav.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -4p
         '<div class="vstat"><div><span>3 個月後平均</span><b class="' + cls(avg3) + '">' + pct(avg3, 1, true) + '</b></div><div><span>12 個月後平均</span><b class="' + cls(avg12) + '">' + pct(avg12, 1, true) + '</b></div><div><span>12 個月後上漲</span><b>' + win + "／" + evs.length + "</b></div></div>" +
         (corr != null ? '<div class="small muted" style="margin-top:6px">' + (S.kind === "pe" ? "本益比" : S.kind === "mayer" ? "Mayer 倍數" : "指數") + "和 VIX 的相關係數 r = <b>" + corr.toFixed(2) + "</b>（" + (corr < -0.3 ? "VIX 越高、" + (S.kind === "px" ? "指數" : "估值") + "越低，恐慌時估值常被壓低" : corr > 0.3 ? "兩者同向變動" : "關係不明顯") + "）。次數少，只能當參考。</div>" : "");
     } else $("peVixStat").innerHTML = '<div class="small muted">這段期間 VIX 沒有衝上 30，或資料還不夠。</div>';
-    var note = { twse: "整體本益比＝有獲利公司的總市值 ÷ 總獲利（近四季），和證交所算法相同；每月底一筆加最新一天。", otc: "上櫃整體本益比＝有獲利公司的總市值 ÷ 總獲利" + ((PE.d || {}).otc_weight === "median" ? "（目前抓不到股數，暫用中位數）" : "") + "。", spx: "標普 500 本益比（近 12 個月盈餘）來自 multpl.com，抓不到時用 Shiller 資料（股價 ÷ 盈餘）；2009 年盈餘崩跌時本益比一度上百，圖上截在 50。", cape: "席勒本益比（CAPE）＝標普 500 股價 ÷ 過去 10 年平均每股盈餘（扣除通膨），資料來自 multpl.com，抓不到時用 Shiller 資料。使用注意事項請按右上角「ⓘ 說明」。", btc: "比特幣沒有獲利、沒有本益比，這裡用 Mayer 倍數（價格 ÷ 200 日均線）代替；歷史上低於 0.8 常是低檔、高於 2.4 常是過熱。", ixic: S.us ? "那斯達克本益比用那斯達克 100 成分股計算（綜合指數有 3,000 多檔，沒有免費的整體本益比）。" : "", dji: S.us ? "道瓊是股價加權指數，本益比＝30 檔成分股股價合計 ÷ 每股盈餘合計。" : "", sox: S.us ? "費半本益比依費半權重規則（前 3 大上限 12%／10%／8%，其他 4%）加權計算。" : "" }[m];
+    var note = S.cape ? ({ spx: "標普 500 席勒本益比＝股價 ÷ 過去 10 年平均每股盈餘（扣除通膨），資料來自 multpl.com（1881 年起）。", twse: "上市席勒本益比＝加權指數 ÷ 過去 " + S.yrs + " 年平均每股盈餘（由每月本益比換算；台股資料從 2016 年起，滿 10 年前用現有年數，未扣除通膨）。", otc: "上櫃席勒本益比＝櫃買指數 ÷ 過去 " + S.yrs + " 年平均每股盈餘（由每月本益比換算，未扣除通膨）。" }[m] || "") + "使用注意事項請按右上角「ⓘ 說明」。" : { twse: "整體本益比＝有獲利公司的總市值 ÷ 總獲利（近四季），和證交所算法相同；每月底一筆加最新一天。", otc: "上櫃整體本益比＝有獲利公司的總市值 ÷ 總獲利" + ((PE.d || {}).otc_weight === "median" ? "（目前抓不到股數，暫用中位數）" : "") + "。", spx: "標普 500 本益比（近 12 個月盈餘）來自 multpl.com，抓不到時用 Shiller 資料（股價 ÷ 盈餘）；2009 年盈餘崩跌時本益比一度上百，圖上截在 50。", cape: "席勒本益比（CAPE）＝標普 500 股價 ÷ 過去 10 年平均每股盈餘（扣除通膨），資料來自 multpl.com，抓不到時用 Shiller 資料。使用注意事項請按右上角「ⓘ 說明」。", btc: "比特幣沒有獲利、沒有本益比，這裡用 Mayer 倍數（價格 ÷ 200 日均線）代替；歷史上低於 0.8 常是低檔、高於 2.4 常是過熱。", ixic: S.us ? "那斯達克本益比用那斯達克 100 成分股計算（綜合指數有 3,000 多檔，沒有免費的整體本益比）。" : "", dji: S.us ? "道瓊是股價加權指數，本益比＝30 檔成分股股價合計 ÷ 每股盈餘合計。" : "", sox: S.us ? "費半本益比依費半權重規則（前 3 大上限 12%／10%／8%，其他 4%）加權計算。" : "" }[m];
     $("peNote").textContent = (note || "") + (bd ? "便宜／合理／昂貴＝" + bd.from.slice(0, 4) + " 年以來的第 20／50／80 百分位（" + bd.n + " 筆）。" : "") + "VIX 是美國標普 500 選擇權的恐慌指數（每月平均，右軸），台股也常跟著它動；月高點 ≥ 30 的月份畫成橘色。估值和 VIX 都只能當參考，不構成投資建議。";
   }
   function renderPEStock(s) {
