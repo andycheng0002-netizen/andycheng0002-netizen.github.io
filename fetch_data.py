@@ -2076,7 +2076,7 @@ def update_valuation():
         with open(path, encoding="utf-8") as fh:
             old = json.load(fh)
     today = dt.datetime.now(TPE).date().isoformat()
-    if old.get("checked") == today and all(old.get("px", {}).get(k) for k in VAL_SYMS if k != "vix") and old.get("vix") and old.get("cape"):
+    if old.get("checked") == today and all(old.get("px", {}).get(k) for k in VAL_SYMS if k != "vix") and old.get("vix") and old.get("cape") and old.get("px", {}).get("twoii"):
         print("估值資料：今天已更新過", flush=True)
         return
     px, log = dict(old.get("px", {})), []
@@ -2106,6 +2106,15 @@ def update_valuation():
                     mm[rows[i][0][:7]] = round(closes[i] / (s / 200), 3)
                 mayer = [[k, v] for k, v in sorted(mm.items())]
         log.append(f"{name} {len(rows)} 天")
+    rows = yahoo_daily("%5ETWOII", 946684800)   # 櫃買指數（算上櫃席勒本益比用）
+    if rows:
+        mon = {}
+        for d, c in rows:
+            mon[d[:7]] = c
+        px["twoii"] = [[k, round(v, 2)] for k, v in sorted(mon.items())]
+        log.append(f"櫃買指數 {len(rows)} 天")
+    else:
+        log.append("櫃買指數 抓不到")
     pe, src = spx_pe_history()
     spx_pe = [[k, v] for k, v in sorted(pe.items())] if pe else old.get("spx_pe", [])
     log.append(f"標普本益比 {len(spx_pe)} 個月（{'、'.join(src) or '沿用舊資料'}）")
